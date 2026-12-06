@@ -8,6 +8,19 @@ export function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+export function positiveInteger(value: string): number | null {
+  const parsed = Number(value);
+  return value.trim() && Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function optionalPositiveNumber(value: string): { valid: boolean; value: number | null } {
+  if (!value.trim()) return { valid: true, value: null };
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0
+    ? { valid: true, value: parsed }
+    : { valid: false, value: null };
+}
+
 export function todayStr(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(new Date());
 }
@@ -36,11 +49,11 @@ export function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function groupEmoji(type: string): string {
+export function groupMark(type: string): string {
   const map: Record<string, string> = {
-    cattle: '🐄', sheep: '🐑', goats: '🐐', horses: '🐎', pigs: '🐷', mixed: '🐾',
+    cattle: 'CA', sheep: 'SH', goats: 'GO', horses: 'HO', pigs: 'PI', mixed: 'MX',
   };
-  return map[(type || '').toLowerCase()] || '🐾';
+  return map[(type || '').toLowerCase()] || 'AN';
 }
 
 export function download(filename: string, content: string, type: string) {

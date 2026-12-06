@@ -227,6 +227,7 @@ class FarmDataView(CsrfProtectedAPIView):
                 'fields': [],
                 'events': [],
                 'groups': [],
+                'milk_records': [],
                 'farm': None,
                 'updated_at': None,
             })

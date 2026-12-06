@@ -137,7 +137,7 @@ class LogoutSerializer(OwnedRefreshTokenSerializer):
 class FarmDataSerializer(serializers.ModelSerializer):
     class Meta:
         model = FarmData
-        fields = ('fields', 'events', 'groups', 'farm', 'updated_at')
+        fields = ('fields', 'events', 'groups', 'milk_records', 'farm', 'updated_at')
         read_only_fields = ('updated_at',)
 
     def validate_fields(self, value):
@@ -153,6 +153,11 @@ class FarmDataSerializer(serializers.ModelSerializer):
     def validate_groups(self, value):
         if not isinstance(value, list) or len(value) > 1000 or any(not isinstance(item, dict) for item in value):
             raise serializers.ValidationError('Groups must be a list with no more than 1,000 entries.')
+        return value
+
+    def validate_milk_records(self, value):
+        if not isinstance(value, list) or len(value) > 20000 or any(not isinstance(item, dict) for item in value):
+            raise serializers.ValidationError('Milk records must be a list with no more than 20,000 entries.')
         return value
 
     def validate_farm(self, value):

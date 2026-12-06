@@ -26,7 +26,7 @@ export default function HistoryModal({ fieldId, onAddEvent, onClose }: Props) {
 
   return (
     <Modal
-      title={`📋 ${field.name} — Grazing History`}
+      title={`${field.name} — Grazing history`}
       size="mlg"
       onClose={onClose}
       footer={
@@ -58,7 +58,7 @@ export default function HistoryModal({ fieldId, onAddEvent, onClose }: Props) {
           <tbody>
             {events.map((e) => {
               const auHa = field.areaHa > 0 ? (e.animalCount / field.areaHa).toFixed(1) : '—';
-              const warn = field.maxAUperHa && e.animalCount / field.areaHa > field.maxAUperHa ? '⚠' : '';
+              const overLimit = field.maxAUperHa !== null && e.animalCount / field.areaHa > field.maxAUperHa;
               return (
                 <tr key={e.id}>
                   <td>{fmtDate(e.startDate)}</td>
@@ -69,7 +69,7 @@ export default function HistoryModal({ fieldId, onAddEvent, onClose }: Props) {
                     {e.herd && <span className="ev-herd">{e.herd}</span>}
                   </td>
                   <td>
-                    {warn}
+                    {overLimit && <span className="warning-label">Over limit · </span>}
                     {auHa}
                   </td>
                   <td style={{ color: '#6b7280', fontSize: 11 }}>{e.notes || '—'}</td>

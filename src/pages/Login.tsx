@@ -83,20 +83,26 @@ export default function Login({ onAuthenticated }: { onAuthenticated?: () => voi
           </div>
         </form>
         <aside className="auth-art" aria-label="GrazingTrack farm workspace">
-          <div className="auth-art-top"><span>FIELD NOTES</span><span>01 / 04</span></div>
-          <div className="auth-field-illustration" aria-hidden="true">
-            <div className="auth-hill hill-back" />
-            <div className="auth-hill hill-mid" />
-            <div className="auth-hill hill-front" />
-            <div className="auth-contour contour-one" />
-            <div className="auth-contour contour-two" />
-            <div className="auth-sun" />
-            <div className="auth-field-label">FIELD 04 <span>READY TO GRAZE</span></div>
+          <div className="auth-art-top"><span>FARM WORKSPACE</span><span>GRAZINGTRACK</span></div>
+          <div className="auth-art-content">
+            <h2>Farm operations, in one place.</h2>
+            <p>Keep field records, grazing activity and local conditions close at hand.</p>
+            <div className="auth-feature-list">
+              <div className="auth-feature">
+                <span className="auth-feature-mark" aria-hidden="true">01</span>
+                <span><strong>Field records</strong><small>Boundaries, area and pasture status</small></span>
+              </div>
+              <div className="auth-feature">
+                <span className="auth-feature-mark" aria-hidden="true">02</span>
+                <span><strong>Grazing activity</strong><small>Moves, dates and recovery periods</small></span>
+              </div>
+              <div className="auth-feature">
+                <span className="auth-feature-mark" aria-hidden="true">03</span>
+                <span><strong>Local weather</strong><small>Forecasts for your saved farm location</small></span>
+              </div>
+            </div>
           </div>
-          <div className="auth-art-copy">
-            <span>GOOD TO HAVE YOU HERE</span>
-            <p>Make every acre<br />work a little smarter.</p>
-          </div>
+          <div className="auth-art-foot">FIELD MANAGEMENT · WEATHER · GRAZING</div>
         </aside>
       </section>
       <footer className="auth-footer"><span>GrazingTrack</span><nav aria-label="Legal"><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Use</Link></nav></footer>

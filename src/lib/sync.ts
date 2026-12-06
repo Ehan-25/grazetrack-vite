@@ -57,10 +57,14 @@ async function pushToApi(): Promise<boolean> {
   }
   setStatus('syncing');
   try {
+    const records = loadSyncRecords();
     const response = await apiRequest<FarmData>('/farm-data/', {
       method: 'PUT',
       body: JSON.stringify({
-        ...loadSyncRecords(),
+        fields: records.fields,
+        events: records.events,
+        groups: records.groups,
+        milk_records: records.milkRecords,
         farm: loadFarmProfile(),
         expected_updated_at: localStorage.getItem(getScopedStorageKey(SERVER_VERSION_KEY)) || null,
       }),
@@ -117,6 +121,7 @@ export async function pullFromApiIfNewer() {
     fields: mergeSyncRecords(localRecords.fields, data.fields ?? []),
     events: mergeSyncRecords(localRecords.events, data.events ?? []),
     groups: mergeSyncRecords(localRecords.groups, data.groups ?? []),
+    milkRecords: mergeSyncRecords(localRecords.milkRecords, data.milk_records ?? []),
   };
   const recordsChanged = JSON.stringify(merged) !== JSON.stringify(localRecords);
   const farmChanged = remoteUpdatedAt > localUpdatedAt && JSON.stringify(data.farm) !== JSON.stringify(loadFarmProfile());
@@ -137,6 +142,7 @@ export async function pullFromApiIfNewer() {
   localStorage.setItem(getScopedStorageKey(SERVER_VERSION_KEY), data.updated_at);
   if (JSON.stringify(merged) !== JSON.stringify(data.fields ? {
     fields: data.fields ?? [], events: data.events ?? [], groups: data.groups ?? [],
+    milkRecords: data.milk_records ?? [],
   } : merged) || localUpdatedAt > remoteUpdatedAt) {
     await pushToApi();
     return;

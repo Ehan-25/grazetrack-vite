@@ -5,7 +5,7 @@ import FeedbackForm from '@/components/FeedbackForm';
 export default function AboutModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
-      title="🌾 About GrazingTrack"
+      title="About GrazingTrack"
       onClose={onClose}
       footer={
         <button className="btn-primary" onClick={onClose}>
@@ -13,10 +13,9 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
         </button>
       }
     >
-      <p>Rotational grazing management with offline-first farm records and optional cloud sync.</p>
+      <p>Manage pasture fields, grazing activity, rotation plans and local weather forecasts.</p>
       <p style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-        This is a Vite/React rebuild of the original vanilla-JS app, offline-first with optional
-        cloud sync.
+        Farm records are saved on this device and can sync with your account when connected.
       </p>
       <section className="about-legal-section" aria-labelledby="about-legal-title">
         <h2 id="about-legal-title">Legal and privacy</h2>

@@ -4,13 +4,13 @@ import { onSyncStatusChange } from '@/lib/sync';
 import type { SyncStatus } from '@/lib/sync';
 
 const LABEL: Record<SyncStatus, string> = {
-  offline: '📴 Offline — saving locally',
-  synced: '✅ Synced',
-  syncing: '🔄 Syncing…',
-  pending: '⏳ Changes pending',
-  error: '⚠️ Sync error',
-  'no-account': '👤 Not signed in — local only',
-  'auth-expired': '🔐 Sign in again to sync — saving locally',
+  offline: 'Offline · saved locally',
+  synced: 'Synced',
+  syncing: 'Syncing…',
+  pending: 'Changes pending',
+  error: 'Sync error',
+  'no-account': 'Local only · not signed in',
+  'auth-expired': 'Session expired · sign in to sync',
 };
 
 export default function SyncStatusBadge() {

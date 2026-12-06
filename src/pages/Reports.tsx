@@ -1,11 +1,15 @@
-import { loadEvents, loadFields } from '@/lib/localStore';
+import { loadEvents, loadFields, loadGroups, loadMilkRecords } from '@/lib/localStore';
 import { getStatus } from '@/lib/status';
-import { exportCSV, exportGeoJSON, exportJSON } from '@/lib/export';
+import { summarizeMilkByCamp } from '@/lib/milk';
+import { exportCSV, exportGeoJSON, exportJSON, exportMilkCSV } from '@/lib/export';
 import { daysBetween, fmtDate, todayStr } from '@/lib/utils';
 
 async function downloadReport() {
   const { jsPDF } = await import('jspdf');
   const fields = loadFields();
+  const groups = loadGroups();
+  const milkRecords = loadMilkRecords().sort((a, b) => a.date.localeCompare(b.date));
+  const campMilk = summarizeMilkByCamp(milkRecords, fields);
   const events = loadEvents().sort((a, b) => a.startDate.localeCompare(b.startDate));
   const document = new jsPDF({ orientation: 'landscape' });
   const pageHeight = document.internal.pageSize.getHeight();
@@ -44,7 +48,7 @@ async function downloadReport() {
   section('1. Farm summary');
   document.setTextColor(70, 70, 70);
   document.setFontSize(8);
-  document.text(`${fields.length} fields · ${fields.reduce((sum, field) => sum + field.areaHa, 0).toFixed(1)} ha total · ${events.length} grazing events`, margin, y);
+  document.text(`${fields.length} fields · ${fields.reduce((sum, field) => sum + field.areaHa, 0).toFixed(1)} ha total · ${events.length} grazing events · ${milkRecords.reduce((sum, record) => sum + record.litres, 0).toFixed(1)} L recorded`, margin, y);
   y += 7;
   fields.forEach((field) => {
     ensureRoom(7);
@@ -91,7 +95,34 @@ async function downloadReport() {
     y += 2;
   });
 
-  section('3. Full grazing event log');
+  section('3. Milk production by camp');
+  if (!milkRecords.length) {
+    document.setFont('helvetica', 'normal');
+    document.setFontSize(8);
+    document.setTextColor(70, 70, 70);
+    document.text('No milk production records.', margin, y);
+    y += 6;
+  } else {
+    campMilk.forEach((summary) => {
+      ensureRoom(8);
+      document.setFont('helvetica', 'normal');
+      document.setFontSize(8);
+      document.setTextColor(45, 70, 52);
+      document.text(`${summary.fieldName.slice(0, 42)}   ${summary.litresPerAnimalDay.toFixed(1)} L / animal / day   ${summary.recordCount} entries`, margin, y);
+      y += 6;
+    });
+    milkRecords.forEach((record) => {
+      ensureRoom(7);
+      const field = fields.find((item) => item.id === record.fieldId);
+      const group = groups.find((item) => item.id === record.groupId);
+      document.setFontSize(7.5);
+      document.setTextColor(65, 65, 65);
+      document.text(`${fmtDate(record.date)}   ${(field?.name ?? 'Removed camp').slice(0, 28)}   ${(group?.name ?? 'Removed group').slice(0, 24)}   ${record.litres.toFixed(1)} L   ${record.animalsMilked} animals   ${(record.notes || '').slice(0, 42)}`, margin + 3, y);
+      y += 5;
+    });
+  }
+
+  section('4. Full grazing event log');
   events.forEach((event) => {
     ensureRoom(7);
     const field = fields.find((item) => item.id === event.fieldId);
@@ -109,7 +140,7 @@ async function downloadReport() {
 }
 
 export default function Reports() {
-  const hasRecords = loadFields().length > 0 || loadEvents().length > 0;
+  const hasRecords = loadFields().length > 0 || loadEvents().length > 0 || loadMilkRecords().length > 0;
 
   return (
     <div className="sv reports-view">
@@ -121,7 +152,7 @@ export default function Reports() {
       <section className="card report-section">
         <div>
           <h2 className="card-title">PDF farm report</h2>
-          <p>Farm summary, monthly grazing days by field, and the complete event log.</p>
+          <p>Farm summary, grazing history, and milk production comparisons by camp.</p>
         </div>
         <button className="report-primary" onClick={downloadReport}>↓ Download PDF report</button>
         {!hasRecords && <small>The report will include a summary with no records until you add fields or events.</small>}
@@ -135,11 +166,12 @@ export default function Reports() {
           <button className="report-export" onClick={exportJSON}>↓ JSON backup</button>
           <button className="report-export" onClick={exportGeoJSON}>↓ GeoJSON fields</button>
           <button className="report-export" onClick={exportCSV}>↓ Events CSV</button>
+          <button className="report-export" onClick={exportMilkCSV}>↓ Milk production CSV</button>
         </div>
         <div className="report-formats">
           <span><strong>GeoJSON</strong> opens field boundaries in GIS tools.</span>
           <span><strong>CSV</strong> opens grazing history in spreadsheets.</span>
-          <span><strong>JSON</strong> includes fields, events, and animal groups.</span>
+          <span><strong>JSON</strong> includes fields, grazing events, animal groups and milk records.</span>
         </div>
       </section>
     </div>

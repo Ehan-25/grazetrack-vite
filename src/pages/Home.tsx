@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
+import Icon from '@/components/Icon';
 import type { MapViewHandle } from '@/components/MapView';
 import TabBar, { type Tab } from '@/components/TabBar';
 import StatusBar from '@/components/StatusBar';
 import FieldDetail from '@/components/FieldDetail';
 import Dashboard from './Dashboard';
+import MilkProduction from './MilkProduction';
 import RotationPlanner from './RotationPlanner';
 import NameFieldModal from '@/components/modals/NameFieldModal';
 import EditFieldModal from '@/components/modals/EditFieldModal';
@@ -20,8 +22,8 @@ import { uid } from '@/lib/utils';
 import type { FieldGeometry, FieldType } from '@/lib/types';
 
 const DEFAULT_HINT = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-  ? '💡 Tap a field on the map to select it'
-  : '💡 Click a field on the map to select it';
+  ? 'Tap a field on the map to select it'
+  : 'Click a field on the map to select it';
 const MapView = lazy(() => import('@/components/MapView'));
 const Reports = lazy(() => import('./Reports'));
 const Analytics = lazy(() => import('./Analytics'));
@@ -388,8 +390,9 @@ export default function Home() {
               style={{ display: 'flex' }}
               onClick={() => setSidebarHidden(false)}
               title="Show sidebar"
+              aria-label="Show sidebar"
             >
-              ☰
+              <Icon name="menu" size={19} />
             </button>
           )}
           <StatusBar statusText={statusText} />
@@ -416,6 +419,16 @@ export default function Home() {
             <Dashboard
               onSelectField={showFieldOnMap}
               onPickFarmLocation={pickFarmLocation}
+            />
+          )}
+        </div>
+
+        <div className={`tab-panel${activeTab === 'milk' ? ' active' : ''}`}>
+          {activeTab === 'milk' && (
+            <MilkProduction
+              onSelectField={showFieldOnMap}
+              onOpenGroups={() => setModal({ type: 'groups' })}
+              onOpenMap={() => setActiveTab('map')}
             />
           )}
         </div>

@@ -234,16 +234,36 @@ class FarmDataApiTests(APITestCase):
         empty_response = self.client.get('/api/farm-data/')
         self.assertEqual(empty_response.status_code, 200)
         self.assertEqual(empty_response.data['fields'], [])
+        self.assertEqual(empty_response.data['milk_records'], [])
 
         response = self.client.put('/api/farm-data/', {
             'fields': [{'id': 'field-1'}],
             'events': [],
             'groups': [],
+            'milk_records': [{
+                'id': 'milk-1',
+                'date': '2026-11-02',
+                'groupId': 'dairy-cows',
+                'fieldId': 'field-1',
+                'litres': 420,
+                'animalsMilked': 20,
+            }],
             'farm': None,
             'expected_updated_at': None,
         }, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['fields'], [{'id': 'field-1'}])
+        self.assertEqual(response.data['milk_records'][0]['litres'], 420)
+
+        invalid_milk_response = self.client.put('/api/farm-data/', {
+            'fields': [],
+            'events': [],
+            'groups': [],
+            'milk_records': 'not-a-list',
+            'farm': None,
+            'expected_updated_at': response.data['updated_at'],
+        }, format='json')
+        self.assertEqual(invalid_milk_response.status_code, 400)
 
         stale_response = self.client.put('/api/farm-data/', {
             'fields': [{'id': 'stale-field'}],
@@ -260,6 +280,52 @@ class FarmDataApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['fields'], [])
         self.assertEqual(response.data['events'], [])
+
+    def test_farm_cycle_keeps_grazing_and_milk_records_after_password_change(self):
+        for cycle in range(10):
+            self.client.cookies.clear()
+            cache.clear()
+            registration = self.create_account()
+            user_email = registration.data['user']['email']
+            field_id = f'north-camp-{cycle}'
+            group_id = f'dairy-cows-{cycle}'
+            milk_record = {
+                'id': f'milk-cycle-{cycle}',
+                'date': '2026-11-02',
+                'groupId': group_id,
+                'fieldId': field_id,
+                'litres': 420 + cycle,
+                'animalsMilked': 20,
+                'notes': 'Morning total',
+            }
+            response = self.client.put('/api/farm-data/', {
+                'fields': [{'id': field_id, 'name': f'North camp {cycle}'}],
+                'events': [{'id': f'graze-{cycle}', 'fieldId': field_id, 'startDate': '2026-10-25', 'endDate': '2026-11-01'}],
+                'groups': [{'id': group_id, 'name': 'Dairy herd', 'count': 20}],
+                'milk_records': [milk_record],
+                'farm': {'name': f'Test Farm {cycle}'},
+                'expected_updated_at': None,
+            }, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data['milk_records'], [milk_record])
+
+            updated_password = 'New-Healthy-Pasture-49!'
+            response = self.client.post('/api/auth/password/', {
+                'current_password': self.password,
+                'new_password': updated_password,
+            }, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+
+            self.client.cookies.clear()
+            response = self.client.post('/api/auth/login/', {
+                'email': user_email,
+                'password': updated_password,
+            }, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            response = self.client.get('/api/farm-data/')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['events'][0]['fieldId'], field_id)
+            self.assertEqual(response.data['milk_records'][0]['groupId'], group_id)
 
     def test_authentication_requires_csrf_and_sets_httponly_cookies(self):
         client = Client(enforce_csrf_checks=True)

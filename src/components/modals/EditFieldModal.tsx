@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import { COLORS, loadFields, saveFields } from '@/lib/localStore';
+import { optionalPositiveNumber } from '@/lib/utils';
 import type { FieldType } from '@/lib/types';
 
 interface Props {
@@ -17,13 +18,23 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
   const [restTarget, setRestTarget] = useState(field?.restTarget ?? 42);
   const [maxAU, setMaxAU] = useState(field?.maxAUperHa != null ? String(field.maxAUperHa) : '');
   const [color, setColor] = useState(field?.color ?? COLORS[0]);
+  const [error, setError] = useState('');
 
   if (!field) return null;
 
   function handleSave() {
     const trimmed = name.trim();
     if (!trimmed) {
-      alert('Enter a field name.');
+      setError('Enter a field name.');
+      return;
+    }
+    if (!Number.isInteger(restTarget) || restTarget < 1 || restTarget > 365) {
+      setError('Rest target must be a whole number between 1 and 365 days.');
+      return;
+    }
+    const maxStocking = optionalPositiveNumber(maxAU);
+    if (!maxStocking.valid) {
+      setError('Max head/ha must be greater than zero, or left blank.');
       return;
     }
     const fields = loadFields();
@@ -34,8 +45,8 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
       ...fields[idx],
       name: trimmed,
       type,
-      restTarget: restTarget || 42,
-      maxAUperHa: maxAU ? parseFloat(maxAU) || null : null,
+      restTarget,
+      maxAUperHa: maxStocking.value,
       color,
     };
     saveFields(fields);
@@ -44,7 +55,7 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
 
   return (
     <Modal
-      title="✎ Edit field"
+      title="Edit field"
       onClose={onClose}
       footer={
         <>
@@ -58,19 +69,20 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
       }
     >
       <div className="fg">
-        <label>Field name</label>
+        <label htmlFor="edit-field-name">Field name</label>
         <input
+          id="edit-field-name"
           type="text"
           autoFocus
           maxLength={40}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); setError(''); }}
         />
       </div>
       <div className="frow">
         <div className="fg">
-          <label>Type</label>
-          <select value={type} onChange={(e) => setType(e.target.value as FieldType)}>
+          <label htmlFor="edit-field-type">Type</label>
+          <select id="edit-field-type" value={type} onChange={(e) => setType(e.target.value as FieldType)}>
             <option value="pasture">Pasture</option>
             <option value="hay">Hay</option>
             <option value="crop">Crop</option>
@@ -78,19 +90,21 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
           </select>
         </div>
         <div className="fg">
-          <label>Rest target (days)</label>
+          <label htmlFor="edit-field-rest-target">Rest target (days)</label>
           <input
+            id="edit-field-rest-target"
             type="number"
             min={1}
             max={365}
+            step={1}
             value={restTarget}
-            onChange={(e) => setRestTarget(parseInt(e.target.value) || 42)}
+            onChange={(e) => { setRestTarget(e.target.value === '' ? 0 : Number(e.target.value)); setError(''); }}
           />
         </div>
       </div>
       <div className="fg">
-        <label>Max head/ha</label>
-        <input type="number" step="0.1" value={maxAU} onChange={(e) => setMaxAU(e.target.value)} />
+        <label htmlFor="edit-field-max-stock">Max head/ha</label>
+        <input id="edit-field-max-stock" type="number" min={0} step="any" value={maxAU} onChange={(e) => { setMaxAU(e.target.value); setError(''); }} />
       </div>
       <div className="fg">
         <label>Colour</label>
@@ -109,6 +123,7 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
           ))}
         </div>
       </div>
+      {error && <p className="form-validation-error" role="alert">{error}</p>}
     </Modal>
   );
 }

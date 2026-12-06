@@ -14,11 +14,12 @@ explicitly.
   these styles.
 - **Data model**: `Field`, `GrazingEvent`, `AnimalGroup` types match
   `gt-data.js` exactly (`areaHa`, `restTarget`, `maxAUperHa`, GeoJSON
-  `geometry`, etc.) — not the invented shape from my first pass.
+  `geometry`, etc.). Daily `MilkRecord` entries link a milking group, camp,
+  date, litres produced, and number milked for per-animal comparisons.
 - **Storage**: separate local records for fields, grazing events, animal
-  groups, and the farm profile. Signed-in records are namespaced by Django
-  user; the first account sign-in carries existing device data into that
-  account without exposing it to another user.
+  groups, milk production, and the farm profile. Signed-in records are
+  namespaced by Django user; the first account sign-in carries existing device
+  data into that account without exposing it to another user.
 - **Status/readiness logic**: `getStatus()` / `getReadinessPct()` in
   `src/lib/status.ts` share status classes (`grazing`/`ready`/`resting`/
   `danger`/`none`) and account for planned future events.
@@ -35,6 +36,10 @@ explicitly.
   `gt-dashboard.js`, using the real CSS class names throughout.
 - **Dashboard**: KPI row, field-status grid, recent events table, stocking
   rates — ported from `renderDashboard()`.
+- **Farm weather**: current conditions and a three-day forecast with rain
+  probability and rainfall amounts, fetched for the saved farm coordinates.
+- **Farm map startup**: opens at the saved farm location instead of zooming
+  to field bounds; location changes recenter the map immediately.
 - **Export/import**: JSON backup, GeoJSON fields, events CSV, import, clear
   all data — ported from `gt-dashboard.js`.
 
@@ -57,7 +62,6 @@ faithfully is a project of its own, not a quick add-on:
 | Rotation planner tab | `gt-dashboard.js` | Placeholder panel only |
 | PDF reports | `gt-dashboard.js` (jsPDF) | Placeholder — use Export → Events CSV instead |
 | Analytics tab / charts | `gt-analytics.js` | Placeholder panel only |
-| Rainfall/weather | `gt-rain.js` | Not ported |
 | First-run setup wizard | `setup.js` | Account sign-in or registration is required before setting up the farm name, animal groups, and device location |
 
 The tab bar still shows Rotation/Reports/Analytics (so the navigation feels
@@ -68,9 +72,15 @@ rather than silently doing nothing.
 
 - `src/lib/localStore.ts` is the only source of truth the UI reads from —
   every write is instant, synchronous `localStorage`, no network involved.
-- `src/lib/sync.ts` debounces (2.5s) pushes and merges fields, events, and
-  groups per record using `updatedAt`/`deletedAt`. Writes include the last-seen
-  server version; stale writes receive HTTP 409 and merge before retrying.
+- `src/lib/sync.ts` debounces (2.5s) pushes and merges fields, events, groups,
+  and milk records per record using `updatedAt`/`deletedAt`. Writes include
+  the last-seen server version; stale writes receive HTTP 409 and merge before
+  retrying.
+- The Milk screen records a daily group total against a camp and compares
+  animal-weighted litres per day. Camp averages are observational: feed,
+  weather, herd composition, health and lactation stage can also affect yield.
+  JSON backups, milk CSV exports, analytics and the PDF report include milk
+  records.
 - Farm data renders from local storage immediately. Network requests time out,
   and sync pulls run on reconnect and when a tab becomes visible.
 - Django handles registration, login, and per-account API access. It stores

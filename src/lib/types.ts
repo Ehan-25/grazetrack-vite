@@ -51,6 +51,18 @@ export interface AnimalGroup {
   deletedAt?: string;
 }
 
+export interface MilkRecord {
+  id: string;
+  date: string;
+  groupId: string;
+  fieldId: string;
+  litres: number;
+  animalsMilked: number;
+  notes: string;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
 export interface FarmProfile {
   name: string;
   deviceMode: 'single' | 'multiple';

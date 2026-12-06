@@ -13,7 +13,6 @@ export default function FieldList({ selectedFieldId, onSelect }: Props) {
   if (!fields.length) {
     return (
       <div className="empty-state">
-        <div className="empty-icon">🌾</div>
         <p className="empty-msg">No fields yet</p>
         <p className="empty-sub">Use Draw to add a paddock</p>
       </div>

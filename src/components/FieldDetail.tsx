@@ -29,7 +29,7 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
   if (last && field.maxAUperHa) {
     const auHa = last.animalCount / field.areaHa;
     if (auHa > field.maxAUperHa) {
-      stockWarning = `⚠ Last event: ${auHa.toFixed(1)} head/ha exceeds limit of ${field.maxAUperHa} head/ha`;
+      stockWarning = `Above limit · Last event: ${auHa.toFixed(1)} head/ha exceeds ${field.maxAUperHa} head/ha`;
     }
   }
 
@@ -106,17 +106,17 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
 
       <div className="detail-actions">
         <button className="detail-btn edit" onClick={() => onEdit(fieldId)}>
-          ✎ Edit
+          Edit
         </button>
         <button className="detail-btn" onClick={() => onEditBoundary(fieldId)}>
           ⌖ Edit boundary
         </button>
         <button className="detail-btn" onClick={() => onHistory(fieldId)}>
-          📋 History
+          History
         </button>
         {activeEvent && (
           <button className="detail-btn end-graze-btn" onClick={endGrazingToday}>
-            ⏹ End Grazing
+            End grazing
           </button>
         )}
         <button className="detail-btn primary" onClick={() => onGraze(fieldId)}>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { changeAccountPassword, getCurrentAccount, hasApiSession, logoutAccount, requestPasswordReset, type AccountInfo } from '@/lib/api';
 import { loadFarmProfile } from '@/lib/localStore';
+import Icon from '@/components/Icon';
 
 export default function Account() {
   const navigate = useNavigate();
@@ -98,7 +99,7 @@ export default function Account() {
             </dl>
           )}
           <button type="button" className="account-signout-button" onClick={() => void handleSignOut()}>
-            <span aria-hidden="true">↪</span> Sign out
+            <Icon name="logout" /> Sign out
           </button>
         </section>
 

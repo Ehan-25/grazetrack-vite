@@ -39,7 +39,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
     { label: 'Ready to graze', val: nR, sub: 'rest target met' },
     { label: 'Events this month', val: evM, sub: thisMonth },
     { label: 'Resting', val: nRe, sub: 'building up' },
-    { label: 'Need rest', val: nD, sub: nD ? '⚠ check these' : 'all ok' },
+    { label: 'Need rest', val: nD, sub: nD ? 'Review these fields' : 'All fields on track' },
   ];
 
   const recent = [...events].sort((a, b) => b.startDate.localeCompare(a.startDate)).slice(0, 8);
@@ -57,6 +57,16 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
 
   return (
     <div className="sv">
+      <header className="page-heading">
+        <div>
+          <p className="page-heading-kicker">FARM OVERVIEW</p>
+          <h1>Dashboard</h1>
+          <p className="page-heading-copy">A summary of field activity and farm conditions.</p>
+        </div>
+        <time dateTime={today} className="page-heading-date">
+          {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${today}T12:00:00`))}
+        </time>
+      </header>
       <div className="kpi-row">
         {kpis.map((c) => (
           <div className="kpi" key={c.label}>
@@ -148,7 +158,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
               <div className="detail-row" key={field.id}>
                 <span className="detail-key">{field.name}</span>
                 <span className="detail-val" style={{ color: over ? '#dc2626' : '#166534' }}>
-                  {auHa} head/ha {over ? '⚠' : ''}
+                  {auHa} head/ha{over ? ' · Over limit' : ''}
                 </span>
               </div>
             ))

@@ -10,12 +10,13 @@
 //  calls; here it's a CustomEvent any component can subscribe to).
 // ============================================================
 
-import type { Field, GrazingEvent, AnimalGroup, FarmProfile } from './types';
+import type { Field, GrazingEvent, AnimalGroup, MilkRecord, FarmProfile } from './types';
 
 const KEYS = {
   fields: 'gt_fields',
   events: 'gt_events',
   groups: 'gt_groups',
+  milk: 'gt_milk_records',
   farm: 'gt_farm',
 } as const;
 const ACTIVE_ACCOUNT_KEY = 'gt_active_account';
@@ -111,18 +112,23 @@ export const saveEvents = (v: GrazingEvent[]) => save(getScopedStorageKey(KEYS.e
 export const loadGroups = (): AnimalGroup[] => load<AnimalGroup>(getScopedStorageKey(KEYS.groups));
 export const saveGroups = (v: AnimalGroup[]) => save(getScopedStorageKey(KEYS.groups), v);
 
+export const loadMilkRecords = (): MilkRecord[] => load<MilkRecord>(getScopedStorageKey(KEYS.milk));
+export const saveMilkRecords = (v: MilkRecord[]) => save(getScopedStorageKey(KEYS.milk), v);
+
 export function loadSyncRecords() {
   return {
     fields: loadRaw<Field & { deletedAt?: string }>(getScopedStorageKey(KEYS.fields)),
     events: loadRaw<GrazingEvent & { deletedAt?: string }>(getScopedStorageKey(KEYS.events)),
     groups: loadRaw<AnimalGroup & { deletedAt?: string }>(getScopedStorageKey(KEYS.groups)),
+    milkRecords: loadRaw<MilkRecord>(getScopedStorageKey(KEYS.milk)),
   };
 }
 
-export function saveSyncRecords(data: { fields: Field[]; events: GrazingEvent[]; groups: AnimalGroup[] }) {
+export function saveSyncRecords(data: { fields: Field[]; events: GrazingEvent[]; groups: AnimalGroup[]; milkRecords?: MilkRecord[] }) {
   localStorage.setItem(getScopedStorageKey(KEYS.fields), JSON.stringify(data.fields));
   localStorage.setItem(getScopedStorageKey(KEYS.events), JSON.stringify(data.events));
   localStorage.setItem(getScopedStorageKey(KEYS.groups), JSON.stringify(data.groups));
+  if (data.milkRecords) localStorage.setItem(getScopedStorageKey(KEYS.milk), JSON.stringify(data.milkRecords));
   window.dispatchEvent(new CustomEvent('gt:data-changed'));
 }
 
@@ -180,6 +186,7 @@ export function clearAllData() {
   save(getScopedStorageKey(KEYS.fields), []);
   save(getScopedStorageKey(KEYS.events), []);
   save(getScopedStorageKey(KEYS.groups), []);
+  save(getScopedStorageKey(KEYS.milk), []);
   localStorage.removeItem(getScopedStorageKey(KEYS.farm));
   emitChange();
 }

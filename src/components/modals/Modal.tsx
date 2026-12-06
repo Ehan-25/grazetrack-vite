@@ -26,10 +26,10 @@ export default function Modal({ title, onClose, children, footer, size = 'msm' }
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`modal ${size}`}>
+      <div className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="mh">
           <div className="mh-title">{title}</div>
-          <button className="mh-close" onClick={onClose}>
+          <button className="mh-close" type="button" aria-label="Close dialog" onClick={onClose}>
             ✕
           </button>
         </div>

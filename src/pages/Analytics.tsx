@@ -1,4 +1,5 @@
-import { loadEvents, loadFields, loadGroups } from '@/lib/localStore';
+import { loadEvents, loadFields, loadGroups, loadMilkRecords } from '@/lib/localStore';
+import { summarizeMilkByCamp } from '@/lib/milk';
 import { getReadinessPct, getStatus } from '@/lib/status';
 import { addDays, daysBetween, daysSince, todayStr } from '@/lib/utils';
 import { useGtRefresh } from '@/lib/useGtRefresh';
@@ -15,6 +16,8 @@ export default function Analytics({ onSelectField }: Props) {
   const fields = loadFields();
   const events = loadEvents();
   const groups = loadGroups();
+  const milkRecords = loadMilkRecords();
+  const milkByCamp = summarizeMilkByCamp(milkRecords, fields);
   const today = todayStr();
   const trailingYearStart = addDays(today, -364);
   const statuses = fields.map(getStatus);
@@ -129,6 +132,23 @@ export default function Analytics({ onSelectField }: Props) {
           {groups.length > 0 && <section className="card analytics-card groups-summary">
             <h2 className="card-title">Animal groups</h2>
             <div className="group-summary-list">{groups.map((group) => <div key={group.id}><span>{group.name}</span><strong>{group.count} {group.type}</strong></div>)}</div>
+          </section>}
+
+          {milkRecords.length > 0 && <section className="card analytics-card analytics-milk-summary">
+            <h2 className="card-title">Milk yield by camp</h2>
+            <p className="analytics-subtitle">Weighted average litres per animal per recorded day.</p>
+            <div className="milk-camp-list">
+              {milkByCamp.map((summary) => (
+                <button type="button" className="milk-camp-row" key={summary.fieldId} onClick={() => onSelectField(summary.fieldId)}>
+                  <span className="milk-camp-info">
+                    <span className="milk-camp-name">{summary.fieldName}</span>
+                    <span className="milk-camp-sample">{summary.recordCount} {summary.recordCount === 1 ? 'entry' : 'entries'} · {summary.totalLitres.toLocaleString(undefined, { maximumFractionDigits: 1 })} L</span>
+                  </span>
+                  <strong className="milk-camp-yield">{summary.litresPerAnimalDay.toFixed(1)}<small>L / head / day</small></strong>
+                </button>
+              ))}
+            </div>
+            <p className="milk-caveat">Camp averages show an association only. Herd, feed, weather, health and lactation stage can also affect milk yield.</p>
           </section>}
         </>
       )}

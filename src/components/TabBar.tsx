@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCurrentAccount, hasApiSession, logoutAccount } from '@/lib/api';
+import Icon, { type IconName } from './Icon';
 
-export type Tab = 'map' | 'dashboard' | 'rotation' | 'reports' | 'analytics';
+export type Tab = 'map' | 'dashboard' | 'milk' | 'rotation' | 'reports' | 'analytics';
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'map', label: 'Map', icon: '⌖' },
-  { id: 'dashboard', label: 'Dashboard', icon: '▦' },
-  { id: 'rotation', label: 'Rotation', icon: '⟳' },
-  { id: 'reports', label: 'Reports', icon: '▤' },
-  { id: 'analytics', label: 'Analytics', icon: '⌁' },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'map', label: 'Map', icon: 'map' },
+  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { id: 'milk', label: 'Milk', icon: 'milk' },
+  { id: 'rotation', label: 'Rotation', icon: 'rotation' },
+  { id: 'reports', label: 'Reports', icon: 'report' },
+  { id: 'analytics', label: 'Analytics', icon: 'analytics' },
 ];
 
 interface Props {
@@ -42,7 +44,7 @@ export default function TabBar({ active, farmName, onChange, onMenu }: Props) {
   return (
     <nav className="tab-bar">
       <button className="mobile-nav-toggle" onClick={onMenu} aria-label="Open farm menu" title="Open farm menu">
-        <span aria-hidden="true">☰</span>
+        <Icon name="menu" size={19} />
       </button>
       <div className="workspace-farm" title={farmName}>
         <span>Farm</span><strong>{farmName}</strong>
@@ -50,7 +52,7 @@ export default function TabBar({ active, farmName, onChange, onMenu }: Props) {
       <div className="tab-links" role="tablist" aria-label="Farm workspace">
         {TABS.map((tab) => (
         <button key={tab.id} role="tab" aria-selected={active === tab.id} className={`tab${active === tab.id ? ' active' : ''}`} onClick={() => onChange(tab.id)}>
-          <span className="tab-icon" aria-hidden="true">{tab.icon}</span><span>{tab.label}</span>
+          <span className="tab-icon"><Icon name={tab.icon} size={17} /></span><span>{tab.label}</span>
         </button>
       ))}
       </div>

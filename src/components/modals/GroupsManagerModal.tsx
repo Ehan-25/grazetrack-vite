@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import GroupModal from './GroupModal';
+import Icon from '@/components/Icon';
 import { loadGroups, saveGroups } from '@/lib/localStore';
 import { useGtRefresh } from '@/lib/useGtRefresh';
-import { groupEmoji } from '@/lib/utils';
+import { groupMark } from '@/lib/utils';
 
 export default function GroupsManagerModal({ onClose }: { onClose: () => void }) {
   useGtRefresh();
@@ -20,7 +21,7 @@ export default function GroupsManagerModal({ onClose }: { onClose: () => void })
   return (
     <>
       <Modal
-        title="🐄 Animal Groups"
+        title="Animal groups"
         onClose={onClose}
         footer={
           <button className="btn-ghost" onClick={onClose}>
@@ -46,7 +47,7 @@ export default function GroupsManagerModal({ onClose }: { onClose: () => void })
           <div className="grp-list">
             {groups.map((g) => (
               <div className="grp-row" key={g.id}>
-                <div className="grp-row-icon">{groupEmoji(g.type)}</div>
+                <div className="grp-row-icon" aria-hidden="true">{groupMark(g.type)}</div>
                 <div className="grp-row-info">
                   <div className="grp-row-name">{g.name}</div>
                   <div className="grp-row-sub">
@@ -55,11 +56,11 @@ export default function GroupsManagerModal({ onClose }: { onClose: () => void })
                   </div>
                 </div>
                 <div className="grp-row-actions">
-                  <button className="grp-btn" title="Edit" onClick={() => setEditId(g.id)}>
-                    ✎
+                  <button className="grp-btn" aria-label={`Edit ${g.name}`} title="Edit" onClick={() => setEditId(g.id)}>
+                    <Icon name="edit" />
                   </button>
-                  <button className="grp-btn red" title="Delete" onClick={() => deleteGroup(g.id)}>
-                    ✕
+                  <button className="grp-btn red" aria-label={`Delete ${g.name}`} title="Delete" onClick={() => deleteGroup(g.id)}>
+                    <Icon name="trash" />
                   </button>
                 </div>
               </div>

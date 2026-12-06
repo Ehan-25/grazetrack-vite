@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calcAreaHa } from './geo';
 import { splitBoundary } from './splitGeometry';
 import { getStatus } from './status';
-import { daysBetween, daysSince, todayStr, addDays } from './utils';
+import { daysBetween, daysSince, todayStr, addDays, optionalPositiveNumber, positiveInteger } from './utils';
 import { mergeSyncRecords } from './syncMerge';
+import { hasMilkRecordForGroupAndDate, litresPerAnimalDay, milkForTrailingDays, summarizeMilkByCamp } from './milk';
 import { loadEvents } from './localStore';
 import type { Field, GrazingEvent } from './types';
 
@@ -57,6 +58,21 @@ describe('date and status rules', () => {
   });
 });
 
+describe('farm setup numeric validation', () => {
+  it('accepts only positive whole-number animal counts', () => {
+    expect(positiveInteger('24')).toBe(24);
+    expect(positiveInteger('1.5')).toBeNull();
+    expect(positiveInteger('-2')).toBeNull();
+    expect(positiveInteger('')).toBeNull();
+  });
+
+  it('allows an empty optional stocking limit but rejects non-positive values', () => {
+    expect(optionalPositiveNumber('')).toEqual({ valid: true, value: null });
+    expect(optionalPositiveNumber('2.5')).toEqual({ valid: true, value: 2.5 });
+    expect(optionalPositiveNumber('-0.5')).toEqual({ valid: false, value: null });
+  });
+});
+
 describe('splitBoundary', () => {
   it('splits a valid boundary into the requested number of usable paddocks', () => {
     const parts = splitBoundary(square, 2, 'vertical');
@@ -71,6 +87,38 @@ describe('mergeSyncRecords', () => {
     const local = [{ id: 'field-1', updatedAt: '2026-11-02T10:00:00Z', deletedAt: '2026-11-02T10:00:00Z' }];
     const remote = [{ id: 'field-1', updatedAt: '2026-11-01T10:00:00Z' }];
     expect(mergeSyncRecords(local, remote)).toEqual(local);
+  });
+
+  describe('milk production summaries', () => {
+    const records = [
+      { id: 'm1', date: '2026-11-01', groupId: 'dairy', fieldId: 'field-1', litres: 240, animalsMilked: 20, notes: '' },
+      { id: 'm2', date: '2026-11-02', groupId: 'dairy', fieldId: 'field-1', litres: 180, animalsMilked: 20, notes: '' },
+      { id: 'm3', date: '2026-11-02', groupId: 'dairy', fieldId: 'field-2', litres: 120, animalsMilked: 10, notes: '' },
+    ];
+
+    it('calculates animal-weighted milk yield by camp', () => {
+      const summaries = summarizeMilkByCamp(records, [
+        { ...field, id: 'field-1', name: 'North' },
+        { ...field, id: 'field-2', name: 'South' },
+      ]);
+      expect(summaries).toEqual([
+        { fieldId: 'field-2', fieldName: 'South', recordCount: 1, totalLitres: 120, totalAnimalDays: 10, litresPerAnimalDay: 12 },
+        { fieldId: 'field-1', fieldName: 'North', recordCount: 2, totalLitres: 420, totalAnimalDays: 40, litresPerAnimalDay: 10.5 },
+      ]);
+    });
+
+    it('keeps daily totals and animal-day averages available', () => {
+      expect(litresPerAnimalDay(records)).toBe(10.8);
+      expect(milkForTrailingDays(records, '2026-11-02', 2)).toHaveLength(3);
+      expect(milkForTrailingDays(records, '2026-11-02', 1)).toHaveLength(2);
+    });
+
+    it('prevents duplicate daily totals for a milking group but permits editing its record', () => {
+      expect(hasMilkRecordForGroupAndDate(records, 'dairy', '2026-11-02')).toBe(true);
+      expect(hasMilkRecordForGroupAndDate(records, 'dairy', '2026-11-02', 'm2')).toBe(true);
+      expect(hasMilkRecordForGroupAndDate(records, 'dairy', '2026-11-02', 'm3')).toBe(true);
+      expect(hasMilkRecordForGroupAndDate(records, 'dairy', '2026-11-03')).toBe(false);
+    });
   });
 
   it('keeps the newer record update over an older tombstone', () => {

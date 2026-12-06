@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import Modal from './Modal';
-import { exportJSON, exportGeoJSON, exportCSV, importJSON, clearAllData } from '@/lib/export';
+import { exportJSON, exportGeoJSON, exportCSV, exportMilkCSV, importJSON, clearAllData } from '@/lib/export';
 
 interface Props {
   onClose: () => void;
@@ -36,7 +36,7 @@ export default function ExportModal({ onClose }: Props) {
 
   return (
     <Modal
-      title="⬇️ Export & Backup"
+      title="Export and backup"
       onClose={onClose}
       footer={
         <button className="btn-ghost" onClick={onClose}>
@@ -45,20 +45,23 @@ export default function ExportModal({ onClose }: Props) {
       }
     >
       <button className="exp-row" onClick={exportJSON}>
-        💾 JSON backup
+        Export JSON backup
       </button>
       <button className="exp-row" onClick={exportGeoJSON}>
-        🗺️ GeoJSON fields
+        Export GeoJSON fields
       </button>
       <button className="exp-row" onClick={exportCSV}>
-        📊 Events CSV
+        Export events CSV
+      </button>
+      <button className="exp-row" onClick={exportMilkCSV}>
+        Export milk production CSV
       </button>
       <label className="exp-row">
-        ⬆️ Import JSON
+        Import JSON backup
         <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
       </label>
       <button className="danger-btn" onClick={handleClear}>
-        ⚠️ Clear all data
+        Clear all data
       </button>
     </Modal>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saveFarmProfile, saveGroups } from '@/lib/localStore';
-import { uid } from '@/lib/utils';
+import { positiveInteger, uid } from '@/lib/utils';
 import type { AnimalGroup, FarmProfile } from '@/lib/types';
 
 type GroupDraft = { name: string; type: AnimalGroup['type']; count: string; herd: string };
@@ -50,9 +50,9 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
     const validGroups: AnimalGroup[] = [];
     for (const group of groups) {
       const name = group.name.trim();
-      const count = Number.parseInt(group.count, 10);
-      if (!name || !Number.isFinite(count) || count < 1) {
-        setError('Add a name and a valid animal count for each group.');
+      const count = positiveInteger(group.count);
+      if (!name || count === null) {
+        setError('Add a name and a whole number greater than zero for each animal group.');
         return;
       }
       validGroups.push({ id: `grp-${uid()}`, name, type: group.type, count, herd: group.herd.trim() });
@@ -79,12 +79,12 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
                 <div className="setup-groups">
                   {groups.map((group, index) => (
                     <div className="setup-group" key={index}>
-                      <label>Group name<input required maxLength={40} value={group.name} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} placeholder="e.g. Main herd" /></label>
+                      <label htmlFor={`setup-group-name-${index}`}>Group name<input id={`setup-group-name-${index}`} required maxLength={40} value={group.name} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} placeholder="e.g. Main herd" /></label>
                       <div className="setup-group-row">
                         <label>Animal type<select value={group.type} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, type: event.target.value } : item))}><option value="cattle">Cattle</option><option value="sheep">Sheep</option><option value="goats">Goats</option><option value="horses">Horses</option><option value="pigs">Pigs</option><option value="mixed">Mixed</option></select></label>
-                        <label>Number<input type="number" min="1" required value={group.count} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, count: event.target.value } : item))} placeholder="0" /></label>
+                        <label htmlFor={`setup-group-count-${index}`}>Number<input id={`setup-group-count-${index}`} type="number" min="1" step="1" required value={group.count} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, count: event.target.value } : item))} placeholder="0" /></label>
                       </div>
-                      <label>Herd name <span>(optional)</span><input maxLength={40} value={group.herd} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, herd: event.target.value } : item))} /></label>
+                      <label htmlFor={`setup-group-herd-${index}`}>Herd name <span>(optional)</span><input id={`setup-group-herd-${index}`} maxLength={40} value={group.herd} onChange={(event) => setGroups((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, herd: event.target.value } : item))} /></label>
                       {groups.length > 1 && <button type="button" className="onboarding-remove" onClick={() => setGroups((items) => items.filter((_, itemIndex) => itemIndex !== index))}>Remove group</button>}
                     </div>
                   ))}

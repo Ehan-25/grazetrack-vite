@@ -1,5 +1,6 @@
 import FieldList from './FieldList';
 import FieldDetail from './FieldDetail';
+import Icon from './Icon';
 import SyncStatusBadge from './SyncStatusBadge';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { getStorageUsage } from '@/lib/localStore';
@@ -49,7 +50,7 @@ export default function Sidebar(props: Props) {
     <aside className={`sidebar${props.hidden ? ' sb-hidden' : ''}${props.mobileOpen ? ' mobile-open' : ''}`}>
       <div className="sb-header">
         <div className="sb-brand">
-          <span className="sb-leaf">🌾</span>
+          <span className="sb-leaf" aria-hidden="true">G</span>
           <div className="sb-brand-text">
             <div className="sb-name">GrazingTrack</div>
             <div className="sb-sub">Offline-first grazing</div>
@@ -64,44 +65,44 @@ export default function Sidebar(props: Props) {
       </div>
 
       <details className="sb-tools">
-        <summary className="sb-label">🛠 Drawing Tools</summary>
+        <summary className="sb-label">Drawing tools</summary>
         <div className="tool-grid">
           <button
             className={`tcrd${props.tool === 'select' ? ' active' : ''}`}
             onClick={() => props.onSetTool('select')}
           >
-            ↖ Select
+            Select
           </button>
           <button
             className={`tcrd${props.tool === 'draw' ? ' active' : ''}`}
             onClick={() => props.onSetTool('draw')}
           >
-            ✏️ Draw
+            Draw boundary
           </button>
           <button
             className={`tcrd${props.tool === 'split' ? ' active' : ''}`}
             onClick={() => props.onSetTool('split')}
           >
-            ⬡ Auto-split
+            Split field
           </button>
         </div>
         {props.tool !== 'select' && (
           <>
             {props.vertexCount > 0 && (
               <button className="undo-btn" onClick={props.onUndo}>
-                ↩ Undo last point
+                Undo last point
               </button>
             )}
             <button className="undo-btn" onClick={props.onCancelDraw}>
-              ✕ Cancel drawing
+              Cancel drawing
             </button>
           </>
         )}
         <button className="btn-grazing" onClick={props.onLogGrazing}>
-          🐄 Log Grazing Event
+          Log grazing event
         </button>
         <button className={`ndvi-toggle-btn${props.ndviEnabled ? ' active' : ''}`} onClick={props.onToggleNdvi}>
-          🛰️ Vegetation Heatmap (NDVI)
+          Vegetation index (NDVI)
         </button>
         {props.ndviEnabled && (
           <div className="ndvi-panel">
@@ -117,7 +118,7 @@ export default function Sidebar(props: Props) {
           </div>
         )}
         <button className={`pressure-toggle-btn${props.pressureEnabled ? ' active' : ''}`} onClick={props.onTogglePressure}>
-          🔥 Historical Grazing Pressure
+          Historical grazing pressure
         </button>
         {props.pressureEnabled && (
           <div className="pressure-legend">
@@ -129,14 +130,14 @@ export default function Sidebar(props: Props) {
 
       <details className="sb-fields" open>
         <summary className="sb-label">
-          📋 Fields
+          Fields
         </summary>
         <FieldList selectedFieldId={props.selectedFieldId} onSelect={props.onSelectField} />
       </details>
 
       {props.selectedFieldId && (
         <details className="sb-detail" open>
-          <summary className="sb-label">📌 Selected Field</summary>
+          <summary className="sb-label">Selected field</summary>
           <FieldDetail
             fieldId={props.selectedFieldId}
             onEdit={props.onEditField}
@@ -157,22 +158,22 @@ export default function Sidebar(props: Props) {
           <div className="stor-fill" style={{ width: `${storagePct}%` }} />
         </div>
         <div className="stor-lbl">
-          💾 Storage: {storageKB} KB / {maxKB} KB
+          Storage: {storageKB} KB / {maxKB} KB
         </div>
       </div>
 
       <div className="sb-footer">
         <button className="sb-ftn" onClick={props.onShowDashboard}>
-          📊<span>Dashboard</span>
+          <Icon name="dashboard" /><span>Dashboard</span>
         </button>
         <button className="sb-ftn" onClick={props.onOpenExport}>
-          ⬇️<span>Export</span>
+          <Icon name="download" /><span>Export</span>
         </button>
         <button className="sb-ftn" onClick={props.onOpenGroups}>
-          🐄<span>Groups</span>
+          <Icon name="groups" /><span>Groups</span>
         </button>
         <button className="sb-ftn" onClick={props.onOpenAbout}>
-          ℹ️<span>About</span>
+          <Icon name="info" /><span>About</span>
         </button>
       </div>
     </aside>

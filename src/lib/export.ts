@@ -10,11 +10,13 @@ import {
   saveEvents,
   loadGroups,
   saveGroups,
+  loadMilkRecords,
+  saveMilkRecords,
   clearAllData as clearStore,
 } from './localStore';
 import { download, daysBetween } from './utils';
 
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 export function exportJSON() {
   download(
@@ -26,6 +28,7 @@ export function exportJSON() {
         fields: loadFields(),
         events: loadEvents(),
         groups: loadGroups(),
+        milkRecords: loadMilkRecords(),
       },
       null,
       2,
@@ -82,7 +85,32 @@ export function exportCSV() {
   download('grazingtrack-events.csv', csv, 'text/csv');
 }
 
-export function importJSON(file: File): Promise<{ fieldCount: number; eventCount: number } | null> {
+export function exportMilkCSV() {
+  const fields = loadFields();
+  const groups = loadGroups();
+  const records = [...loadMilkRecords()].sort((a, b) => a.date.localeCompare(b.date));
+  const rows: (string | number)[][] = [
+    ['Date', 'Camp', 'Group', 'Animals milked', 'Milk litres', 'Litres per animal per day', 'Notes'],
+  ];
+  records.forEach((record) => {
+    rows.push([
+      record.date,
+      fields.find((field) => field.id === record.fieldId)?.name ?? 'Removed camp',
+      groups.find((group) => group.id === record.groupId)?.name ?? 'Removed group',
+      record.animalsMilked,
+      record.litres,
+      record.animalsMilked ? (record.litres / record.animalsMilked).toFixed(2) : '',
+      record.notes || '',
+    ]);
+  });
+  const csv = rows.map((row) => row.map((value) => {
+    if (typeof value !== 'string') return value;
+    return `"${value.replace(/"/g, '""')}"`;
+  }).join(',')).join('\n');
+  download('grazingtrack-milk-production.csv', csv, 'text/csv');
+}
+
+export function importJSON(file: File): Promise<{ fieldCount: number; eventCount: number; milkRecordCount: number } | null> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -92,7 +120,9 @@ export function importJSON(file: File): Promise<{ fieldCount: number; eventCount
         saveFields(data.fields);
         saveEvents(data.events);
         if (Array.isArray(data.groups)) saveGroups(data.groups);
-        resolve({ fieldCount: data.fields.length, eventCount: data.events.length });
+        const milkRecords = Array.isArray(data.milkRecords) ? data.milkRecords : [];
+        saveMilkRecords(milkRecords);
+        resolve({ fieldCount: data.fields.length, eventCount: data.events.length, milkRecordCount: milkRecords.length });
       } catch {
         reject(new Error('Invalid backup file.'));
       }

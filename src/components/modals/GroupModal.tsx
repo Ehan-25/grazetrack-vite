@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import { loadGroups, saveGroups } from '@/lib/localStore';
-import { uid } from '@/lib/utils';
+import { positiveInteger, uid } from '@/lib/utils';
 import type { AnimalGroup } from '@/lib/types';
 
 interface Props {
@@ -17,24 +17,26 @@ export default function GroupModal({ editId, onSaved, onClose }: Props) {
   const [type, setType] = useState(existing?.type ?? 'cattle');
   const [count, setCount] = useState(existing?.count ? String(existing.count) : '');
   const [herd, setHerd] = useState(existing?.herd ?? '');
+  const [error, setError] = useState('');
 
   function handleSave() {
     const trimmedName = name.trim();
     const trimmedType = type.trim();
-    const n = parseInt(count);
+    const n = positiveInteger(count);
 
     if (!trimmedName) {
-      alert('Enter a group name.');
+      setError('Enter a group name.');
       return;
     }
     if (!trimmedType) {
-      alert('Enter an animal type.');
+      setError('Select an animal type.');
       return;
     }
-    if (!n || n < 1) {
-      alert('Enter a valid number of animals.');
+    if (n === null) {
+      setError('Enter a whole number of animals greater than zero.');
       return;
     }
+    setError('');
 
     const groups = loadGroups();
     let savedId = editId;
@@ -54,7 +56,7 @@ export default function GroupModal({ editId, onSaved, onClose }: Props) {
 
   return (
     <Modal
-      title={editId ? '✎ Edit group' : '🐄 Add animal group'}
+      title={editId ? 'Edit group' : 'Add animal group'}
       onClose={onClose}
       footer={
         <>
@@ -68,36 +70,38 @@ export default function GroupModal({ editId, onSaved, onClose }: Props) {
       }
     >
       <div className="fg">
-        <label>Group name</label>
+        <label htmlFor="group-name">Group name</label>
         <input
+          id="group-name"
           type="text"
           autoFocus
           maxLength={40}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); setError(''); }}
         />
       </div>
       <div className="frow">
         <div className="fg">
-          <label>Animal type</label>
-          <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="cattle">🐄 Cattle</option>
-            <option value="sheep">🐑 Sheep</option>
-            <option value="goats">🐐 Goats</option>
-            <option value="horses">🐎 Horses</option>
-            <option value="pigs">🐷 Pigs</option>
-            <option value="mixed">🐾 Mixed</option>
+          <label htmlFor="group-type">Animal type</label>
+          <select id="group-type" value={type} onChange={(e) => { setType(e.target.value); setError(''); }}>
+            <option value="cattle">Cattle</option>
+            <option value="sheep">Sheep</option>
+            <option value="goats">Goats</option>
+            <option value="horses">Horses</option>
+            <option value="pigs">Pigs</option>
+            <option value="mixed">Mixed</option>
           </select>
         </div>
         <div className="fg">
-          <label>Number</label>
-          <input type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} />
+          <label htmlFor="group-count">Number</label>
+          <input id="group-count" type="number" min={1} step={1} value={count} onChange={(e) => { setCount(e.target.value); setError(''); }} />
         </div>
       </div>
       <div className="fg">
-        <label>Herd name</label>
-        <input type="text" maxLength={40} value={herd} onChange={(e) => setHerd(e.target.value)} />
+        <label htmlFor="group-herd">Herd name</label>
+        <input id="group-herd" type="text" maxLength={40} value={herd} onChange={(e) => setHerd(e.target.value)} />
       </div>
+      {error && <p className="form-validation-error" role="alert">{error}</p>}
     </Modal>
   );
 }

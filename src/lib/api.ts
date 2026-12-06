@@ -1,4 +1,4 @@
-import type { AnimalGroup, FarmProfile, Field, GrazingEvent } from './types';
+import type { AnimalGroup, FarmProfile, Field, GrazingEvent, MilkRecord } from './types';
 import { setActiveAccount } from './localStore';
 
 const DEFAULT_API_HOST = typeof window !== 'undefined' && window.location.hostname
@@ -15,6 +15,7 @@ export type FarmData = {
   fields: Field[];
   events: GrazingEvent[];
   groups: AnimalGroup[];
+  milk_records?: MilkRecord[];
   farm: FarmProfile | null;
   updated_at: string | null;
 };

@@ -3,7 +3,7 @@ import Modal from './Modal';
 import GroupModal from './GroupModal';
 import { loadFields, loadEvents, saveEvents, loadGroups } from '@/lib/localStore';
 import { useGtRefresh } from '@/lib/useGtRefresh';
-import { uid, todayStr, addDays, groupEmoji } from '@/lib/utils';
+import { uid, todayStr, addDays, groupMark, positiveInteger } from '@/lib/utils';
 import type { AnimalType } from '@/lib/types';
 
 interface Props {
@@ -28,6 +28,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
   const [end, setEnd] = useState(addDays(todayStr(), 7));
   const [notes, setNotes] = useState('');
   const [showAddGroup, setShowAddGroup] = useState(false);
+  const [error, setError] = useState('');
 
   if (!fields.length) return null;
 
@@ -51,12 +52,12 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
 
   // Live stocking-rate warning — ported from checkStockingLive()
   const field = fields.find((f) => f.id === fieldId);
-  const countNum = parseInt(count);
+  const countNum = positiveInteger(count);
   let warning: { text: string; alert: boolean } | null = null;
-  if (field && countNum && field.maxAUperHa) {
+  if (field && countNum !== null && field.maxAUperHa) {
     const auHa = countNum / field.areaHa;
     if (auHa > field.maxAUperHa) {
-      warning = { text: `⚠ ${auHa.toFixed(1)} head/ha exceeds limit of ${field.maxAUperHa} head/ha.`, alert: true };
+      warning = { text: `${auHa.toFixed(1)} head/ha exceeds the limit of ${field.maxAUperHa} head/ha.`, alert: true };
     } else if (auHa > field.maxAUperHa * 0.85) {
       warning = { text: `Note: ${auHa.toFixed(1)} head/ha — approaching limit of ${field.maxAUperHa} head/ha.`, alert: false };
     }
@@ -64,22 +65,23 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
 
   function handleSave() {
     if (!start || !end) {
-      alert('Enter start and end dates.');
+      setError('Enter start and end dates.');
       return;
     }
     if (end < start) {
-      alert('End date must be on or after start date.');
+      setError('End date must be on or after start date.');
       return;
     }
     const trimmedType = (animalType || '').trim();
     if (!trimmedType) {
-      alert('Select a group or enter an animal type.');
+      setError('Select a group or enter an animal type.');
       return;
     }
-    if (!countNum || countNum < 1) {
-      alert('Enter the number of animals.');
+    if (countNum === null) {
+      setError('Enter a whole number of animals greater than zero.');
       return;
     }
+    setError('');
 
     const events = loadEvents();
     events.push({
@@ -100,7 +102,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
   return (
     <>
       <Modal
-        title="🐄 Log Grazing Event"
+        title="Log grazing event"
         onClose={onClose}
         footer={
           <>
@@ -114,8 +116,8 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
         }
       >
         <div className="fg">
-          <label>Field</label>
-          <select value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
+          <label htmlFor="grazing-field">Field</label>
+          <select id="grazing-field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
             {fields.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
@@ -144,7 +146,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
                     className={`grp-card${selectedGroupId === g.id ? ' selected' : ''}`}
                     onClick={() => selectGroup(g.id)}
                   >
-                    <div className="grp-card-icon">{groupEmoji(g.type)}</div>
+                    <div className="grp-card-icon" aria-hidden="true">{groupMark(g.type)}</div>
                     <div className="grp-card-name">{g.name}</div>
                     <div className="grp-card-sub">
                       {g.count} {g.type}
@@ -157,7 +159,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
                   className={`grp-card grp-card-manual${selectedGroupId === null && manualMode ? ' selected' : ''}`}
                   onClick={selectManual}
                 >
-                  <div className="grp-card-icon">✎</div>
+                  <div className="grp-card-icon" aria-hidden="true">MAN</div>
                   <div className="grp-card-name">Manual</div>
                   <div className="grp-card-sub">Enter details</div>
                 </button>
@@ -170,42 +172,43 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
           <div>
             <div className="frow">
               <div className="fg">
-                <label>Animal type</label>
-                <select value={animalType} onChange={(e) => setAnimalType(e.target.value)}>
-                  <option value="cattle">🐄 Cattle</option>
-                  <option value="sheep">🐑 Sheep</option>
-                  <option value="goats">🐐 Goats</option>
-                  <option value="horses">🐎 Horses</option>
-                  <option value="pigs">🐷 Pigs</option>
-                  <option value="mixed">🐾 Mixed</option>
+                <label htmlFor="grazing-animal-type">Animal type</label>
+                <select id="grazing-animal-type" value={animalType} onChange={(e) => { setAnimalType(e.target.value); setError(''); }}>
+                  <option value="cattle">Cattle</option>
+                  <option value="sheep">Sheep</option>
+                  <option value="goats">Goats</option>
+                  <option value="horses">Horses</option>
+                  <option value="pigs">Pigs</option>
+                  <option value="mixed">Mixed</option>
                 </select>
               </div>
               <div className="fg">
-                <label>Number</label>
-                <input type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} />
+                <label htmlFor="grazing-animal-count">Number</label>
+                <input id="grazing-animal-count" type="number" min={1} step={1} value={count} onChange={(e) => { setCount(e.target.value); setError(''); }} />
               </div>
             </div>
             <div className="fg">
-              <label>Herd name</label>
-              <input type="text" value={herd} onChange={(e) => setHerd(e.target.value)} />
+              <label htmlFor="grazing-herd">Herd name</label>
+              <input id="grazing-herd" type="text" value={herd} onChange={(e) => setHerd(e.target.value)} />
             </div>
           </div>
         )}
 
         <div className="frow">
           <div className="fg">
-            <label>Start date</label>
-            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            <label htmlFor="grazing-start-date">Start date</label>
+            <input id="grazing-start-date" type="date" value={start} onChange={(e) => { setStart(e.target.value); setError(''); }} />
           </div>
           <div className="fg">
-            <label>End date</label>
-            <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <label htmlFor="grazing-end-date">End date</label>
+            <input id="grazing-end-date" type="date" value={end} onChange={(e) => { setEnd(e.target.value); setError(''); }} />
           </div>
         </div>
         <div className="fg">
-          <label>Notes</label>
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label htmlFor="grazing-notes">Notes</label>
+          <textarea id="grazing-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
+        {error && <p className="form-validation-error" role="alert">{error}</p>}
         {warning && <div className={`warn-box${warning.alert ? ' alert' : ''}`}>{warning.text}</div>}
       </Modal>
 

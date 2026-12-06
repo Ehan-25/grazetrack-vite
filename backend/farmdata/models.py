@@ -7,6 +7,7 @@ class FarmData(models.Model):
     fields = models.JSONField(default=list)
     events = models.JSONField(default=list)
     groups = models.JSONField(default=list)
+    milk_records = models.JSONField(default=list)
     farm = models.JSONField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 

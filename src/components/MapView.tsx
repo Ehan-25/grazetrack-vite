@@ -60,6 +60,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const fieldLayerGroupRef = useRef<L.FeatureGroup | null>(null);
+  const fieldBoundsRef = useRef(new Map<string, L.LatLngBounds>());
   const drawControlRef = useRef<L.Control.Draw | null>(null);
   const pendingLayerRef = useRef<L.Layer | null>(null);
   const previewLayerGroupRef = useRef<L.FeatureGroup | null>(null);
@@ -69,6 +70,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
   const boundaryEditFieldIdRef = useRef<string | null>(null);
   const selectedFieldIdRef = useRef<string | null>(null);
   const hasFittedFieldsRef = useRef(false);
+  const farmLocationKeyRef = useRef<string | null>(null);
   const pickingFarmLocationRef = useRef(false);
   const toolRef = useRef(tool);
   const onBoundaryDrawnRef = useRef(onBoundaryDrawn);
@@ -86,6 +88,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
     if (!containerRef.current || mapRef.current) return;
 
     const location = loadFarmProfile()?.location;
+    farmLocationKeyRef.current = location ? `${location.latitude},${location.longitude}` : null;
     const mapCenter: L.LatLngExpression = location
       ? [location.latitude, location.longitude]
       : [-33.9, 18.5];
@@ -234,7 +237,17 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
     const group = fieldLayerGroupRef.current;
     if (!map || !group) return;
 
+    const location = loadFarmProfile()?.location;
+    const locationKey = location ? `${location.latitude},${location.longitude}` : null;
+    if (location && locationKey !== farmLocationKeyRef.current) {
+      map.setView([location.latitude, location.longitude], 15);
+      farmLocationKeyRef.current = locationKey;
+    } else if (!location) {
+      farmLocationKeyRef.current = null;
+    }
+
     group.clearLayers();
+    fieldBoundsRef.current.clear();
     const fields = loadFields();
     const allBounds = L.latLngBounds([]);
     const events = loadEvents();
@@ -262,7 +275,6 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         },
       });
       layer.eachLayer((l: any) => {
-        l.options.fieldId = field.id;
         l.bindTooltip(`<strong>${escapeHtml(field.name)}</strong><br>${field.areaHa.toFixed(1)} ha`, {
           permanent: true,
           direction: 'center',
@@ -274,9 +286,11 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         });
       });
       group.addLayer(layer);
-      allBounds.extend(layer.getBounds());
+      const bounds = layer.getBounds();
+      fieldBoundsRef.current.set(field.id, bounds);
+      allBounds.extend(bounds);
     });
-    if (!hasFittedFieldsRef.current && allBounds.isValid()) {
+    if (!location && !hasFittedFieldsRef.current && allBounds.isValid()) {
       map.fitBounds(allBounds, { padding: [40, 40], maxZoom: 17 });
       hasFittedFieldsRef.current = true;
     }
@@ -360,6 +374,13 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
       pendingLayerRef.current = null;
 
       const geometry = layer.toGeoJSON().geometry;
+      const areaHa = calcAreaHa(geometry);
+      if (!Number.isFinite(areaHa) || areaHa < 0.01) {
+        fieldLayerGroupRef.current?.removeLayer(layer);
+        pendingLayerRef.current = null;
+        onStatus('Field was not saved: its boundary must cover at least 0.01 ha.');
+        return;
+      }
       const field: Field = {
         id: uid(),
         name: details.name,
@@ -367,7 +388,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         restTarget: details.restTarget,
         maxAUperHa: details.maxAUperHa,
         geometry,
-        areaHa: calcAreaHa(geometry),
+        areaHa,
         color: nextColor(),
         createdAt: new Date().toISOString(),
       };
@@ -395,13 +416,8 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
 
     flyToField(id) {
       const map = mapRef.current;
-      const group = fieldLayerGroupRef.current;
-      if (!map || !group) return;
-      group.eachLayer((l: any) => {
-        if (l.options?.fieldId === id) {
-          map.fitBounds(l.getBounds(), { padding: [60, 60], maxZoom: 17 });
-        }
-      });
+      const bounds = fieldBoundsRef.current.get(id);
+      if (map && bounds) map.fitBounds(bounds, { padding: [60, 60], maxZoom: 17 });
     },
 
     invalidateSize() {

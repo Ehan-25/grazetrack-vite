@@ -12,10 +12,10 @@ export default function StatusBar({ statusText }: { statusText: string }) {
     <div className="map-statusbar">
       <span className="map-status-text">{statusText}</span>
       <div className="map-stats">
-        <span className="stat-item">🌾 {fields.length}</span>
-        <span className="stat-item">📐 {totalHa.toFixed(1)} ha</span>
-        <span className="stat-item">🐄 {grazing || '—'}</span>
-        <span className="stat-item">✅ {ready}</span>
+        <span className="stat-item"><span>Fields</span> {fields.length}</span>
+        <span className="stat-item"><span>Area</span> {totalHa.toFixed(1)} ha</span>
+        <span className="stat-item"><span>Grazing</span> {grazing}</span>
+        <span className="stat-item"><span>Ready</span> {ready}</span>
       </div>
     </div>
   );
