@@ -112,22 +112,47 @@ do $migration$
 begin
   if to_regclass('public.farmdata_farmdata') is not null
     and to_regclass('public.auth_user') is not null then
-    execute $copy$
-      insert into public.grazetrack_farm_data
-        (user_id, fields, events, groups, milk_records, farm, updated_at)
-      select
-        supabase_user.id,
-        coalesce(legacy_data.fields, '[]'::jsonb),
-        coalesce(legacy_data.events, '[]'::jsonb),
-        coalesce(legacy_data.groups, '[]'::jsonb),
-        coalesce(legacy_data.milk_records, '[]'::jsonb),
-        legacy_data.farm,
-        coalesce(legacy_data.updated_at, now())
-      from public.farmdata_farmdata as legacy_data
-      join public.auth_user as django_user on django_user.id = legacy_data.user_id
-      join auth.users as supabase_user on lower(supabase_user.email) = lower(django_user.email)
-      on conflict (user_id) do nothing
-    $copy$;
+    if exists (
+      select 1
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'farmdata_farmdata'
+        and column_name = 'milk_records'
+    ) then
+      execute $copy$
+        insert into public.grazetrack_farm_data
+          (user_id, fields, events, groups, milk_records, farm, updated_at)
+        select
+          supabase_user.id,
+          coalesce(legacy_data.fields, '[]'::jsonb),
+          coalesce(legacy_data.events, '[]'::jsonb),
+          coalesce(legacy_data.groups, '[]'::jsonb),
+          coalesce(legacy_data.milk_records, '[]'::jsonb),
+          legacy_data.farm,
+          coalesce(legacy_data.updated_at, now())
+        from public.farmdata_farmdata as legacy_data
+        join public.auth_user as django_user on django_user.id = legacy_data.user_id
+        join auth.users as supabase_user on lower(supabase_user.email) = lower(django_user.email)
+        on conflict (user_id) do nothing
+      $copy$;
+    else
+      execute $copy$
+        insert into public.grazetrack_farm_data
+          (user_id, fields, events, groups, milk_records, farm, updated_at)
+        select
+          supabase_user.id,
+          coalesce(legacy_data.fields, '[]'::jsonb),
+          coalesce(legacy_data.events, '[]'::jsonb),
+          coalesce(legacy_data.groups, '[]'::jsonb),
+          '[]'::jsonb,
+          legacy_data.farm,
+          coalesce(legacy_data.updated_at, now())
+        from public.farmdata_farmdata as legacy_data
+        join public.auth_user as django_user on django_user.id = legacy_data.user_id
+        join auth.users as supabase_user on lower(supabase_user.email) = lower(django_user.email)
+        on conflict (user_id) do nothing
+      $copy$;
+    end if;
   end if;
 end;
 $migration$;
