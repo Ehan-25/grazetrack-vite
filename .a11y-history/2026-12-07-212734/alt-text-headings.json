@@ -1,0 +1,19 @@
+{
+  "skill": "alt-text-headings",
+  "scope": ["src/**/*.{tsx,ts,css}", "index.html"],
+  "findings": [
+    {"rule":"TITLE-001","wcag":"2.4.2 A","severity":"moderate","location":"index.html:9","summary":"Routes without a title update announce only “GrazingTrack,” making login, onboarding, password-reset, callback, privacy, and terms pages indistinguishable by title.","fix":"Set a descriptive document.title for each route and relevant state, such as “Sign in | GrazeTrack” or “Reset your password | GrazeTrack”; retain the static title only as a fallback.","evidence":"<title>GrazingTrack</title>","confidence":"high"},
+    {"rule":"HEAD-001","wcag":"1.3.1 A","severity":"moderate","location":"src/pages/PasswordReset.tsx:55","summary":"The password-reset page has no H1; its visible page title is a div, so heading navigation does not expose the page purpose.","fix":"Render the reset-state title as an H1 and update its text for the completion state.","evidence":"<div className=\"card-title\">{completingReset ? 'Choose a new password' : 'Reset your password'}</div>","confidence":"high"},
+    {"rule":"HEAD-002","wcag":"1.3.1 A","severity":"moderate","location":"src/components/WeatherCard.tsx:207","summary":"The visible “Farm weather” section title is a div, so screen-reader users cannot find this Dashboard section through heading navigation.","fix":"Use an H2 for “Farm weather” beneath the Dashboard H1, preserving the existing card-title styling.","evidence":"<div className=\"card-title\">Farm weather</div>","confidence":"high"},
+    {"rule":"HEAD-003","wcag":"1.3.1 A","severity":"moderate","location":"src/pages/Onboarding.tsx:119,134","summary":"The “Animal groups” and “Farm location” section labels use strong text instead of headings, omitting their visual structure from the heading outline.","fix":"Use appropriately ranked headings for these onboarding sections, or use fieldsets with legends where the labels group related form controls.","evidence":"<strong>Animal groups</strong>; <strong>Farm location</strong>","confidence":"medium"},
+    {"rule":"LANDMARK-001","wcag":"2.4.1 A","severity":"moderate","location":"src/pages/Home.tsx:458,510; src/components/TabBar.tsx:88,106","summary":"The workspace skip link targets a main landmark whose first content is the repeated tab-bar header and navigation, so it does not bypass that navigation.","fix":"Place workspace navigation outside the main landmark and target the main content after it, or target a focusable active-view heading after the navigation.","evidence":"Skip link targets #workspace-main; <main id=\"workspace-main\"> renders <TabBar> first.","confidence":"high"},
+    {"rule":"MAP-ALT-001","wcag":"1.1.1 A","severity":"moderate","location":"src/components/MapView.tsx:574","summary":"The named map region exposes no text equivalent for paddock boundary geometry or spatial layout, leaving that visual map information unavailable to screen-reader users.","fix":"Provide an accessible textual or tabular equivalent for the map’s spatial information, including paddock locations and boundaries, and keep it available alongside map controls.","evidence":"<div ref={containerRef} id=\"map\" role=\"region\" aria-label=\"Farm paddock map\" />","confidence":"medium"}
+  ],
+  "passed": [
+    "index.html declares lang=\"en\".",
+    "Account and System Settings avatar images have alt=\"\" and are contained in aria-hidden wrappers.",
+    "The shared inline Icon SVG is aria-hidden and non-focusable; CSS background patterns are decorative.",
+    "Analytics chart labels include monthly event values, and report chart bars expose month labels and values as text."
+  ],
+  "notes": ["Code review only; no live browser scan or screenshots were available for visual verification."]
+}

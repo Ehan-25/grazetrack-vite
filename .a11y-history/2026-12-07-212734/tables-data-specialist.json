@@ -1,0 +1,23 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": ["src/**/*.{tsx,ts,css}", "src/components/modals/HistoryModal.tsx", "src/components/StatusBar.tsx", "src/pages/Analytics.tsx", "src/pages/MilkProduction.tsx", "src/pages/Reports.tsx", "src/style.css"],
+  "findings": [
+    {"rule":"TABLE-001","wcag":"1.3.1 A","severity":"moderate","location":"src/components/modals/HistoryModal.tsx:46; src/pages/Analytics.tsx:121; src/pages/MilkProduction.tsx:233","summary":"The grazing history, field performance, and milk records tables have no caption or other accessible name.","fix":"Give each table a concise caption as its first child, or provide an equivalent accessible name that identifies the dataset.","evidence":"Each table opens directly with <thead>; none has <caption>, aria-label, or aria-labelledby."},
+    {"rule":"TABLE-002","wcag":"1.3.1 A","severity":"moderate","location":"src/components/modals/HistoryModal.tsx:49-55; src/pages/Analytics.tsx:122; src/pages/MilkProduction.tsx:234","summary":"Column headers lack explicit scope, and the history table's action-column header is empty.","fix":"Set scope=\"col\" on each column header and give the history table's final header a descriptive label such as “Actions.”","evidence":"All rendered <th> elements omit scope; the last history-table <th> has no text."},
+    {"rule":"TABLE-003","wcag":"2.1.1 A","severity":"moderate","location":"src/pages/Analytics.tsx:120; src/pages/MilkProduction.tsx:232; src/style.css:174,7596-7598","summary":"The horizontally scrolling analytics and milk tables have no keyboard-focusable, named scroll region.","fix":"Make each .table-scroll wrapper a named region with tabindex=\"0\" and an accessible label, while retaining overflow-x: auto.","evidence":"Both wrappers use only className=\"table-scroll\"; CSS enables overflow-x but neither wrapper is focusable or named."},
+    {"rule":"TABLE-004","wcag":"2.1.1 A","severity":"moderate","confidence":"medium","location":"src/components/modals/HistoryModal.tsx:46; src/style.css:1532-1553,4567-4647","summary":"The seven-column history table has no dedicated keyboard-accessible horizontal-scroll region in the width-constrained modal.","fix":"Wrap the table in a horizontally scrollable region with tabindex=\"0\" and an accessible name, and verify scrolling at narrow viewports.","evidence":"The table is rendered without a scroll wrapper; the modal clips overflow and its body only declares vertical scrolling."},
+    {"rule":"TABLE-005","wcag":"4.1.2 A","severity":"moderate","location":"src/components/modals/HistoryModal.tsx:76-78","summary":"The grazing-event delete button exposes only an X glyph rather than a meaningful action name.","fix":"Give the button an accessible name that identifies the action and event, such as “Delete grazing event starting [date].”","evidence":"The button contains only “✕” and has no aria-label."},
+    {"rule":"TABLE-006","wcag":"2.4.6 AA","severity":"moderate","location":"src/pages/MilkProduction.tsx:248-250","summary":"Repeated milk-record row actions do not identify which record they edit or delete.","fix":"Include the record date and, where useful, camp or group in each Edit and Delete button's accessible name.","evidence":"Every row repeats buttons named only “Edit” and “Delete.”"},
+    {"rule":"DATA-001","wcag":"1.3.1 A","severity":"moderate","location":"src/pages/Analytics.tsx:69-73,143; src/pages/MilkProduction.tsx:132-136; src/components/StatusBar.tsx:13-18","summary":"Metric and group label-value collections use generic elements without semantic relationships.","fix":"Represent label-value summaries with <dl>, <dt>, and <dd>; use semantic list markup for collections where items are not label-value pairs.","evidence":"Analytics and milk KPIs, animal-group summary, and status-bar statistics are rendered with generic div/span elements."}
+  ],
+  "passed": [
+    "All three identified data tables use native HTML table markup; no unnecessary ARIA grid roles were found.",
+    "No user-sortable table columns or sorting controls were found, so aria-sort behavior was not applicable.",
+    "No table pagination controls were found.",
+    "History and milk-record views provide explicit empty-state messages."
+  ],
+  "notes": [
+    "This was a source-only code review; no runtime, viewport, or assistive-technology testing was performed.",
+    "Reports.tsx contains chart visualizations and PDF export generation but no HTML data table; exported PDF tagged structure was not assessed."
+  ]
+}

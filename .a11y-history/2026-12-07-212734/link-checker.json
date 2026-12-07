@@ -1,0 +1,15 @@
+{
+  "skill": "link-checker",
+  "scope": ["src/**/*.{tsx,ts}", "index.html"],
+  "findings": [
+    {"rule":"LINK-ACTION-001","wcag":"2.1.1 A","severity":"moderate","confidence":"high","location":"src/components/modals/ExportModal.tsx:63-64","summary":"The Import JSON backup action uses a label around a display:none file input, leaving it unavailable to keyboard users.","fix":"Use a keyboard-focusable button to open the file chooser, or keep the native file input accessible and focusable.","evidence":"<label className=\"exp-row\">Import JSON backup<input type=\"file\" ... style={{ display: 'none' }} /></label>"},
+    {"rule":"LINK-RESOURCE-001","wcag":"n/a","severity":"minor","confidence":"high","location":"src/pages/SystemSettings.tsx:133-134","summary":"The settings backup controls omit the JSON file-type cue, although export creates JSON and restore accepts JSON.","fix":"Label these actions “Export JSON backup” and “Restore JSON backup”; provide the generated file size when available.","evidence":"Export backup; Restore backup"}
+  ],
+  "passed": [
+    "Link text and repeated link names: no ambiguous names or repeated names leading to different destinations found.",
+    "New-window behavior: no links opening a new tab or window found.",
+    "Navigation and actions: navigation uses links; other reviewed actions use buttons, except the file-import label noted above.",
+    "Other exports identify their formats, including PDF, JSON, GeoJSON, and CSV."
+  ],
+  "notes": ["Code-only review; no runtime URL was available."]
+}

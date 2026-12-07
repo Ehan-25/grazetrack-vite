@@ -1,0 +1,27 @@
+{
+  "skill": "contrast-master",
+  "scope": ["src/style.css", "src/index.css", "src/**/*.{tsx,ts}", "index.html"],
+  "findings": [
+    {"rule":"CONTRAST-001","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:7779","summary":"The light-theme muted-text token is too faint for normal text across captions and metadata.","fix":"Darken --text-muted so it reaches at least 4.5:1 against the light surfaces where it is used.","evidence":"#78877d on #f5f7f3 measures 3.5:1; 4.5:1 is required."},
+    {"rule":"CONTRAST-002","wcag":"1.4.3 AA","severity":"moderate","location":"src/style.css:1408","summary":"The light-theme sign-in placeholder is too faint to read comfortably.","fix":"Use a placeholder color with at least 4.5:1 contrast against the input background in light mode.","evidence":"#9aa79d on #f9fbf9 measures 2.41:1."},
+    {"rule":"CONTRAST-003","wcag":"1.4.3 AA","severity":"moderate","location":"src/style.css:820","summary":"The “Never grazed” status pill falls below normal-text contrast.","fix":"Darken the pill foreground or otherwise adjust its foreground/background pair to at least 4.5:1.","evidence":"#64748b on #f1f5f9 measures 4.34:1."},
+    {"rule":"CONTRAST-004","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:894","summary":"The Edit action’s text is too low contrast against its pale-blue button background.","fix":"Change the foreground or background so the button text reaches at least 4.5:1.","evidence":"#0284c7 on #f0f9ff measures 3.84:1."},
+    {"rule":"CONTRAST-005","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:883","summary":"White text on the primary grazing-action gradient fails contrast at its light-green end.","fix":"Darken the gradient’s lightest color or use a foreground that maintains at least 4.5:1 across the entire gradient.","evidence":"White on the gradient’s #10b981 endpoint measures 2.54:1."},
+    {"rule":"DARK-001","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:7663,7682,7695-7696","summary":"Report-period buttons and option cards retain light backgrounds while dark-theme text variables become pale, making their labels difficult to read.","fix":"Add dark-theme styles for report-period buttons and .report-option surfaces, pairing dark surfaces with light text or retaining light surfaces with dark text.","evidence":"On white report-option background, dark-theme #e8eee8 measures 1.18:1 and #b7c3b9 measures 1.82:1."},
+    {"rule":"DARK-002","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:98,117,120-121,129","summary":"Several onboarding labels, messages, and text actions keep light-theme colors on the dark onboarding surface.","fix":"Define dark-theme foregrounds for onboarding kicker, text buttons, remove action, and messages that reach at least 4.5:1 against the dark page.","evidence":"#426d50 on #121915 measures 3.01:1 and #367451 on #121915 measures 3.21:1."},
+    {"rule":"DARK-003","wcag":"1.4.3 AA","severity":"serious","location":"src/style.css:1410,4717,4793-4803","summary":"Login and form errors, plus alert warnings, retain dark foregrounds on dark-theme surfaces.","fix":"Add dark-theme message colors that reach at least 4.5:1 against each message’s actual surface; preserve readable text in both themes.","evidence":"#b13e35 on #1b241e measures 2.74:1; #991b1b on #3b2523 measures 1.71:1."},
+    {"rule":"DARK-004","wcag":"1.4.3 AA","severity":"moderate","location":"src/style.css:6863","summary":"On small screens, analytics field links use a dark-green foreground that is difficult to see on dark-theme cards.","fix":"Add a dark-theme color for .analytics-field-link that reaches at least 4.5:1 against the table/card surface.","evidence":"#286747 on #1b241e measures 2.37:1."},
+    {"rule":"NON-TEXT-001","wcag":"1.4.11 AA","severity":"moderate","location":"src/style.css:159-171,7707","summary":"Several chart bars and progress fills have insufficient contrast against their tracks or chart surfaces.","fix":"Darken the data fills or change their tracks/surfaces so meaningful graphical boundaries reach at least 3:1.","evidence":"#52b788 on #edf3ef measures 2.2:1; #42a776 on #e9eeeb measures 2.55:1; #72c393 on #fcfdfc measures 2.07:1."}
+  ],
+  "passed": [
+    "The inspected field and compliance status indicators include adjacent textual labels rather than relying on color alone.",
+    "A global :focus-visible outline and component-specific focus border styles are present in inspected CSS.",
+    "A prefers-reduced-motion rule reduces animation, transition, and scrolling motion.",
+    "Theme settings support light, dark, and system preference; system color-scheme changes are observed."
+  ],
+  "notes": [
+    "The URL was unavailable, so viewport and zoom reflow were assessed from source only; no browser rendering or screenshots were used.",
+    "Map polygon contrast depends on imagery and fill opacity and could not be measured from code-only context.",
+    "No explicit prefers-contrast, forced-colors, or prefers-reduced-transparency rules were found; their absence alone is not a WCAG 2.2 AA failure."
+  ]
+}

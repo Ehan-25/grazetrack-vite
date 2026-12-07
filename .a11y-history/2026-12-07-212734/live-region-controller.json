@@ -1,0 +1,17 @@
+{
+  "skill": "live-region-controller",
+  "scope": ["src/**/*.{tsx,ts}"],
+  "findings": [
+    {"rule":"LIVE-SEARCH-001","wcag":"4.1.3 AA","severity":"moderate","location":"src/components/FieldList.tsx:60","summary":"Filtering paddocks changes the results and empty state without announcing how many matches remain, so screen-reader users may not know the result set changed.","fix":"Keep a concise polite status region mounted beside the search field and update it with the result count, including when there are no matches; do not make the entire list live.","evidence":"visibleFields.map(...) : <p className=\"field-search-empty\">No paddocks match…</p>"},
+    {"rule":"LIVE-RECOMMENDATION-001","wcag":"4.1.3 AA","severity":"moderate","location":"src/pages/RotationPlanner.tsx:41","summary":"The rotation recommendation can change after data refresh without an announcement, leaving screen-reader users unaware of the updated guidance.","fix":"Keep a polite status region mounted and announce only meaningful recommendation changes, including when no paddock is ready; avoid announcing the whole plan.","evidence":"useGtRefresh() updates the recommendation, but the rotation-hero has no live region."},
+    {"rule":"LIVE-FORM-001","wcag":"4.1.3 AA","severity":"moderate","location":"src/components/modals/NameFieldModal.tsx:118","component":"Form and account feedback","summary":"Validation errors and save or request notices are often conditionally mounted with their live roles, so assistive technology may miss the update.","fix":"Keep empty status and alert regions mounted before actions; update their text when feedback changes. Apply this to repeated form and account feedback patterns.","evidence":"{error && <p className=\"form-validation-error\" role=\"alert\">{error}</p>}"},
+    {"rule":"LIVE-LOADING-001","wcag":"4.1.3 AA","severity":"moderate","confidence":"medium","location":"src/pages/Patterns.tsx:76","component":"Async loading feedback","summary":"The Suspense loading status is created only when its fallback appears, while report and restore progress is conveyed through button text alone; pending work may go unannounced.","fix":"Use a polite status region that remains mounted before loading starts and update it for meaningful delays; expose busy state on affected content and keep announcements concise.","evidence":"<Suspense fallback={<div role=\"status\">Loading {section}…</div>}>"},
+    {"rule":"LIVE-CRUD-001","wcag":"4.1.3 AA","severity":"moderate","location":"src/pages/MilkProduction.tsx:97,115-119","component":"Record and group save/delete actions","summary":"Milk record saves and deletes update the page without a completion announcement; group and paddock deletes also remove content without confirming the result.","fix":"After each successful save, edit, or delete, update an always-mounted polite status with the action and record name; ensure focus remains meaningful when a deleted item is removed.","evidence":"saveRecord() resets the form after saving; deleteRecord() filters records without setting a status message."}
+  ],
+  "passed": [
+    "Dashboard recommendation changes use a mounted polite status region.",
+    "Map status and delayed loading feedback use mounted status regions; frequent drawing progress is excluded.",
+    "Sync status changes update an existing role=status element."
+  ],
+  "notes": ["Code-only review; URL and screenshots were unavailable, so no browser or screen-reader runtime verification was performed."]
+}
