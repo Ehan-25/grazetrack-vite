@@ -4,12 +4,13 @@ import { optionalPositiveNumber } from '@/lib/utils';
 import type { FieldType } from '@/lib/types';
 
 interface Props {
-  onSave: (details: { name: string; type: FieldType; restTarget: number; maxAUperHa: number | null }) => void;
+  onSave: (details: { name: string; notes: string; type: FieldType; restTarget: number; maxAUperHa: number | null }) => void;
   onCancel: () => void;
 }
 
 export default function NameFieldModal({ onSave, onCancel }: Props) {
   const [name, setName] = useState('');
+  const [notes, setNotes] = useState('');
   const [type, setType] = useState<FieldType>('pasture');
   const [restTarget, setRestTarget] = useState(42);
   const [maxAU, setMaxAU] = useState('');
@@ -33,6 +34,7 @@ export default function NameFieldModal({ onSave, onCancel }: Props) {
     setError('');
     onSave({
       name: trimmed,
+      notes: notes.trim(),
       type,
       restTarget,
       maxAUperHa: maxStocking.value,
@@ -65,6 +67,17 @@ export default function NameFieldModal({ onSave, onCancel }: Props) {
           value={name}
           onChange={(e) => { setName(e.target.value); setError(''); }}
           onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+        />
+      </div>
+      <div className="fg">
+        <label htmlFor="new-field-notes">Notes</label>
+        <textarea
+          id="new-field-notes"
+          rows={3}
+          maxLength={2000}
+          placeholder="Optional notes about this field"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
         />
       </div>
       <div className="frow">

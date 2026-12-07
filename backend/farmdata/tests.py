@@ -8,6 +8,8 @@ from django.test import Client, override_settings
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from rest_framework.test import APITestCase
+from .models import SocialAccount
+from .views import user_from_oauth
 
 
 class FarmDataApiTests(APITestCase):
@@ -142,6 +144,89 @@ class FarmDataApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('gt_access', response.cookies)
         self.assertNotIn('access', response.data)
+
+    def test_oauth_providers_only_expose_configured_providers(self):
+        with override_settings(
+            GOOGLE_OAUTH_CLIENT_ID='google-client',
+            GOOGLE_OAUTH_CLIENT_SECRET='google-secret',
+            MICROSOFT_OAUTH_CLIENT_ID='',
+            MICROSOFT_OAUTH_CLIENT_SECRET='',
+            MICROSOFT_OAUTH_TENANT_ID='',
+        ):
+            response = self.client.get('/api/auth/oauth/providers/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {'google': True, 'microsoft': False})
+
+    def test_google_oauth_creates_account_and_reuses_linked_identity(self):
+        claims = {
+            'sub': 'google-subject-123',
+            'email': 'new-farmer@example.com',
+            'email_verified': True,
+            'name': 'New Farmer',
+        }
+        account = user_from_oauth('google', claims)
+        self.assertEqual(account.email, claims['email'])
+        self.assertFalse(account.has_usable_password())
+        self.assertEqual(SocialAccount.objects.filter(user=account, provider='google').count(), 1)
+        self.assertEqual(user_from_oauth('google', claims).pk, account.pk)
+
+    def test_google_oauth_rejects_unverified_email(self):
+        with self.assertRaisesMessage(ValueError, 'Verify your Google email address'):
+            user_from_oauth('google', {
+                'sub': 'unverified-google-subject',
+                'email': 'unverified@example.com',
+                'email_verified': False,
+            })
+        self.assertFalse(get_user_model().objects.filter(email='unverified@example.com').exists())
+
+    def test_google_oauth_links_existing_account_only_for_verified_email(self):
+        user_model = get_user_model()
+        existing = user_model.objects.create_user(
+            username='existing@example.com',
+            email='existing@example.com',
+            password=self.password,
+        )
+        with self.assertRaisesMessage(ValueError, 'An account already uses this email'):
+            user_from_oauth('microsoft', {
+                'sub': 'microsoft-unverified-subject',
+                'email': 'existing@example.com',
+            })
+        self.assertFalse(SocialAccount.objects.filter(user=existing).exists())
+        linked = user_from_oauth('google', {
+            'sub': 'google-verified-subject',
+            'email': 'existing@example.com',
+            'email_verified': True,
+        })
+        self.assertEqual(linked.pk, existing.pk)
+        self.assertEqual(SocialAccount.objects.filter(user=existing).count(), 1)
+
+    @override_settings(
+        GOOGLE_OAUTH_CLIENT_ID='google-client',
+        GOOGLE_OAUTH_CLIENT_SECRET='google-secret',
+        CORS_ALLOWED_ORIGINS=['http://testserver'],
+        FRONTEND_URL='http://testserver',
+    )
+    @patch('farmdata.views.get_oauth_client')
+    def test_oauth_callback_issues_the_existing_http_only_auth_cookies(self, get_client):
+        class FakeOAuthClient:
+            def authorize_access_token(self, _request):
+                return {'userinfo': {
+                    'sub': 'google-callback-subject',
+                    'email': 'callback@example.com',
+                    'email_verified': True,
+                }}
+
+        get_client.return_value = FakeOAuthClient()
+        session = self.client.session
+        session['oauth_frontend_origin'] = 'http://testserver'
+        session.save()
+
+        response = self.client.get('/api/auth/oauth/google/callback/?code=test-code&state=test-state')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], 'http://testserver/auth/callback')
+        self.assertTrue(response.cookies['gt_access']['httponly'])
+        self.assertTrue(response.cookies['gt_refresh']['httponly'])
 
     def test_refresh_rotates_and_blacklists_the_previous_token(self):
         registration = self.create_account()

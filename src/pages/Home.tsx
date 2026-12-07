@@ -19,6 +19,7 @@ import { COLORS, loadFarmProfile, loadFields, loadEvents, saveFields, saveEvents
 import { calcAreaHa } from '@/lib/geo';
 import { splitBoundary as createCampGeometries, type SplitDirection } from '@/lib/splitGeometry';
 import { uid } from '@/lib/utils';
+import { isMilkProductionEnabled } from '@/lib/farmFeatures';
 import type { FieldGeometry, FieldType } from '@/lib/types';
 
 const DEFAULT_HINT = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -30,6 +31,7 @@ const Analytics = lazy(() => import('./Analytics'));
 
 interface NameDetails {
   name: string;
+  notes: string;
   type: FieldType;
   restTarget: number;
   maxAUperHa: number | null;
@@ -61,6 +63,7 @@ type ModalState =
 
 export default function Home() {
   const mapRef = useRef<MapViewHandle>(null);
+  const showMilk = isMilkProductionEnabled(loadFarmProfile());
 
   const [tool, setToolState] = useState<'select' | 'draw' | 'split'>('select');
   const [vertexCount, setVertexCount] = useState(0);
@@ -177,6 +180,7 @@ export default function Home() {
     const created = campGeometries.map((geometry, index) => ({
       id: uid(),
       name: campSettings[index]?.name.trim() || `Paddock ${String(currentFields.length + index + 1).padStart(2, '0')}`,
+      notes: '',
       type: 'pasture' as FieldType,
       restTarget: campSettings[index]?.restTarget || 42,
       maxAUperHa: null,
@@ -276,6 +280,7 @@ export default function Home() {
         <TabBar
           active={activeTab}
           farmName={loadFarmProfile()?.name ?? 'Farm workspace'}
+          showMilk={showMilk}
           onChange={(tab) => { setActiveTab(tab); setMobileMenuOpen(false); }}
           onMenu={() => setMobileMenuOpen((open) => !open)}
         />
@@ -423,7 +428,7 @@ export default function Home() {
           )}
         </div>
 
-        <div className={`tab-panel${activeTab === 'milk' ? ' active' : ''}`}>
+        {showMilk && <div className={`tab-panel${activeTab === 'milk' ? ' active' : ''}`}>
           {activeTab === 'milk' && (
             <MilkProduction
               onSelectField={showFieldOnMap}
@@ -431,7 +436,7 @@ export default function Home() {
               onOpenMap={() => setActiveTab('map')}
             />
           )}
-        </div>
+        </div>}
 
         <div className={`tab-panel${activeTab === 'rotation' ? ' active' : ''}`}>
           {activeTab === 'rotation' && (

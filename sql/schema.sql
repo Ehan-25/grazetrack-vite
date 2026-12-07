@@ -1,5 +1,6 @@
--- GrazingTrack's PostgreSQL schema is managed by Django migrations.
--- Configure DATABASE_URL with the Supabase PostgreSQL connection string,
--- then run: python backend/manage.py migrate
--- Do not run Supabase Auth/RLS SQL here: Django authenticates API requests
--- with JWTs and enforces ownership in the backend.
+-- Supabase now handles GrazingTrack authentication and farm-data access.
+-- Apply sql/supabase_setup.sql in the Supabase SQL Editor to create the
+-- RLS-protected table and the sync function used by the frontend.
+--
+-- The old Django backend may remain deployed during transition, but the
+-- frontend no longer calls its authentication or farm-data endpoints.

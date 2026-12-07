@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calcAreaHa } from './geo';
 import { splitBoundary } from './splitGeometry';
-import { getStatus } from './status';
+import { getStatus, getStatusDescription } from './status';
 import { daysBetween, daysSince, todayStr, addDays, optionalPositiveNumber, positiveInteger } from './utils';
 import { mergeSyncRecords } from './syncMerge';
 import { hasMilkRecordForGroupAndDate, litresPerAnimalDay, milkForTrailingDays, summarizeMilkByCamp } from './milk';
 import { loadEvents } from './localStore';
+import { isMilkProductionEnabled } from './farmFeatures';
+import { getMonthlyReportCounts, getReportEvents } from './reporting';
 import type { Field, GrazingEvent } from './types';
 
 vi.mock('./localStore', () => ({ loadEvents: vi.fn() }));
@@ -55,6 +57,12 @@ describe('date and status rules', () => {
       animalType: 'cattle', animalCount: 10, herd: 'A', notes: '', loggedAt: '2026-10-28',
     } satisfies GrazingEvent]);
     expect(getStatus(field)).toEqual({ label: 'Resting · 29 days to go', cls: 'resting' });
+    expect(getStatusDescription(field)).toBe('29 days of rest remaining before the 30-day target.');
+  });
+
+  it('explains fields with no grazing history', () => {
+    vi.mocked(loadEvents).mockReturnValue([]);
+    expect(getStatusDescription(field)).toBe('No grazing history has been recorded for this field.');
   });
 });
 
@@ -70,6 +78,42 @@ describe('farm setup numeric validation', () => {
     expect(optionalPositiveNumber('')).toEqual({ valid: true, value: null });
     expect(optionalPositiveNumber('2.5')).toEqual({ valid: true, value: 2.5 });
     expect(optionalPositiveNumber('-0.5')).toEqual({ valid: false, value: null });
+  });
+});
+
+describe('report date filtering', () => {
+  const events: GrazingEvent[] = [
+    { id: 'overlap', fieldId: 'field-1', startDate: '2026-03-29', endDate: '2026-04-04', animalType: 'cattle', animalCount: 12, herd: 'North', notes: '', loggedAt: '2026-03-29' },
+    { id: 'outside', fieldId: 'field-1', startDate: '2026-04-10', endDate: '2026-04-11', animalType: 'sheep', animalCount: 8, herd: '', notes: '', loggedAt: '2026-04-10' },
+  ];
+
+  it('includes overlapping events but clips grazing days to the chosen period', () => {
+    const report = getReportEvents(events, '2026-04-01', '2026-04-03');
+    expect(report).toHaveLength(1);
+    expect(report[0]).toMatchObject({ startDate: '2026-04-01', endDate: '2026-04-03', days: 3 });
+  });
+
+  it('rejects reversed date ranges and counts overlapping months', () => {
+    expect(getReportEvents(events, '2026-04-04', '2026-04-03')).toEqual([]);
+    expect(getMonthlyReportCounts(getReportEvents(events, '2026-03-01', '2026-04-30')).map(({ key, count }) => ({ key, count })))
+      .toEqual([{ key: '2026-03', count: 1 }, { key: '2026-04', count: 2 }]);
+  });
+});
+
+describe('farm feature preferences', () => {
+  it('enables milk tracking by default for new dairy profiles', () => {
+    expect(isMilkProductionEnabled({ name: 'Dairy Farm', deviceMode: 'multiple', location: null, farmType: 'dairy' })).toBe(true);
+  });
+
+  it('keeps milk tracking off for sheep profiles while preserving older farm workspaces', () => {
+    expect(isMilkProductionEnabled({ name: 'Hill Sheep Farm', deviceMode: 'multiple', location: null, farmType: 'sheep' })).toBe(false);
+    expect(isMilkProductionEnabled({ name: 'Older Farm', deviceMode: 'multiple', location: null })).toBe(true);
+    expect(isMilkProductionEnabled(null)).toBe(false);
+  });
+
+  it('respects an explicit milk preference for mixed farms', () => {
+    expect(isMilkProductionEnabled({ name: 'Mixed Farm', deviceMode: 'multiple', location: null, farmType: 'mixed', milkProductionEnabled: true })).toBe(true);
+    expect(isMilkProductionEnabled({ name: 'Dairy Farm', deviceMode: 'multiple', location: null, farmType: 'dairy', milkProductionEnabled: false })).toBe(false);
   });
 });
 

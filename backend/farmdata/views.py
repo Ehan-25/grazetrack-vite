@@ -1,12 +1,18 @@
 import logging
-from urllib.parse import urlencode
+from hashlib import sha256
+from urllib.parse import urlencode, urlsplit
 
+from authlib.integrations.django_client import OAuth
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.shortcuts import redirect
 from django.middleware.csrf import get_token
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
@@ -20,7 +26,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from .models import FarmData
+from .models import FarmData, SocialAccount
 from .serializers import (
     FarmDataSerializer,
     LoginSerializer,
@@ -32,6 +38,111 @@ from .serializers import (
 )
 User = get_user_model()
 logger = logging.getLogger('farmdata.security')
+
+OAUTH_PROVIDERS = {
+    'google': {
+        'client_id_setting': 'GOOGLE_OAUTH_CLIENT_ID',
+        'client_secret_setting': 'GOOGLE_OAUTH_CLIENT_SECRET',
+        'metadata_url': 'https://accounts.google.com/.well-known/openid-configuration',
+    },
+    'microsoft': {
+        'client_id_setting': 'MICROSOFT_OAUTH_CLIENT_ID',
+        'client_secret_setting': 'MICROSOFT_OAUTH_CLIENT_SECRET',
+        'tenant_setting': 'MICROSOFT_OAUTH_TENANT_ID',
+    },
+}
+
+
+def oauth_provider_enabled(provider):
+    config = OAUTH_PROVIDERS.get(provider)
+    if not config:
+        return False
+    has_credentials = bool(
+        getattr(settings, config['client_id_setting'], '')
+        and getattr(settings, config['client_secret_setting'], '')
+    )
+    return has_credentials and (provider != 'microsoft' or bool(getattr(settings, config['tenant_setting'], '')))
+
+
+def oauth_metadata_url(provider):
+    if provider == 'microsoft':
+        tenant = getattr(settings, OAUTH_PROVIDERS[provider]['tenant_setting'])
+        return f'https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration'
+    return OAUTH_PROVIDERS[provider]['metadata_url']
+
+
+def get_oauth_client(provider):
+    config = OAUTH_PROVIDERS[provider]
+    oauth = OAuth()
+    oauth.register(
+        name=provider,
+        client_id=getattr(settings, config['client_id_setting']),
+        client_secret=getattr(settings, config['client_secret_setting']),
+        server_metadata_url=oauth_metadata_url(provider),
+        client_kwargs={'scope': 'openid email profile'},
+    )
+    return oauth.create_client(provider)
+
+
+def allowed_frontend_origin(value):
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc or parsed.path not in {'', '/'} or parsed.query or parsed.fragment:
+        return None
+    origin = f'{parsed.scheme}://{parsed.netloc}'
+    allowed = set(settings.CORS_ALLOWED_ORIGINS)
+    configured_frontend = urlsplit(settings.FRONTEND_URL)
+    if configured_frontend.scheme and configured_frontend.netloc:
+        allowed.add(f'{configured_frontend.scheme}://{configured_frontend.netloc}')
+    return origin if origin in allowed else None
+
+
+def oauth_error_redirect(request, message):
+    origin = request.session.pop('oauth_frontend_origin', settings.FRONTEND_URL)
+    return redirect(f'{origin.rstrip("/")}/auth/callback?{urlencode({"error": message})}')
+
+
+def user_from_oauth(provider, claims):
+    subject = claims.get('sub')
+    email = claims.get('email') or (claims.get('preferred_username') if provider == 'microsoft' else None)
+    if not isinstance(subject, str) or not subject or not isinstance(email, str):
+        raise ValueError('The identity provider did not return an account email.')
+    email = email.strip().lower()
+    try:
+        validate_email(email)
+    except DjangoValidationError as cause:
+        raise ValueError('The identity provider returned an invalid email address.') from cause
+    if provider == 'google' and claims.get('email_verified') is not True:
+        raise ValueError('Verify your Google email address and try again.')
+
+    with transaction.atomic():
+        social_account = SocialAccount.objects.filter(provider=provider, subject=subject).select_related('user').first()
+        if social_account:
+            social_account.email = email
+            social_account.save(update_fields=['email'])
+            return social_account.user
+
+        existing_user = User.objects.filter(email__iexact=email).first()
+        if existing_user:
+            if claims.get('email_verified') is not True:
+                raise ValueError('An account already uses this email. Sign in with email and password first.')
+            user = existing_user
+        else:
+            display_name = claims.get('name', '')
+            name_parts = display_name.split(maxsplit=1) if isinstance(display_name, str) else []
+            user = User(
+                username=f'oauth-{provider}-{sha256(subject.encode()).hexdigest()[:40]}',
+                email=email,
+                first_name=name_parts[0] if name_parts else '',
+                last_name=name_parts[1] if len(name_parts) > 1 else '',
+            )
+            user.set_unusable_password()
+            user.save()
+
+        SocialAccount.objects.create(user=user, provider=provider, subject=subject, email=email)
+        return user
 
 
 @method_decorator(csrf_protect, name='dispatch')
@@ -83,6 +194,73 @@ class CsrfTokenView(CsrfProtectedAPIView):
     @method_decorator(ensure_csrf_cookie)
     def get(self, request):
         return Response({'csrfToken': get_token(request._request)})
+
+
+class OAuthProvidersView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return Response({
+            provider: oauth_provider_enabled(provider)
+            for provider in OAUTH_PROVIDERS
+        })
+
+
+class OAuthStartView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = 'auth_oauth'
+
+    def get(self, request, provider):
+        if provider not in OAUTH_PROVIDERS:
+            return Response({'detail': 'This sign-in provider is not supported.'}, status=status.HTTP_404_NOT_FOUND)
+        if not oauth_provider_enabled(provider):
+            return Response({'detail': f'{provider.title()} sign-in is not configured.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        origin = allowed_frontend_origin(request.query_params.get('return_to', ''))
+        if not origin:
+            return Response({'detail': 'The frontend origin is not allowed.'}, status=status.HTTP_400_BAD_REQUEST)
+        request.session['oauth_frontend_origin'] = origin
+        try:
+            callback_url = request.build_absolute_uri(reverse('oauth_callback', kwargs={'provider': provider}))
+            return get_oauth_client(provider).authorize_redirect(request, callback_url)
+        except Exception:
+            logger.exception('Could not start OAuth provider=%s', provider)
+            return Response({'detail': 'Could not start provider sign-in.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class OAuthCallbackView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, provider):
+        if provider not in OAUTH_PROVIDERS:
+            return Response({'detail': 'This sign-in provider is not supported.'}, status=status.HTTP_404_NOT_FOUND)
+        if request.query_params.get('error'):
+            return oauth_error_redirect(request, 'Provider sign-in was cancelled or failed.')
+        if not oauth_provider_enabled(provider):
+            return oauth_error_redirect(request, 'This sign-in provider is not configured.')
+        origin = request.session.get('oauth_frontend_origin')
+        if not origin or not allowed_frontend_origin(origin):
+            return oauth_error_redirect(request, 'Your sign-in session expired. Please try again.')
+        try:
+            token = get_oauth_client(provider).authorize_access_token(request)
+            claims = token.get('userinfo')
+            if not claims:
+                claims = get_oauth_client(provider).userinfo(token=token)
+            user = user_from_oauth(provider, claims)
+        except ValueError as cause:
+            logger.warning('OAuth identity rejected provider=%s reason=%s', provider, cause)
+            return oauth_error_redirect(request, str(cause))
+        except IntegrityError:
+            logger.warning('OAuth account is already linked provider=%s', provider)
+            return oauth_error_redirect(request, 'This provider is already linked to another account. Sign in with email and password.')
+        except Exception:
+            logger.exception('OAuth callback failed provider=%s', provider)
+            return oauth_error_redirect(request, 'Could not complete provider sign-in. Please try again.')
+
+        frontend_origin = request.session.pop('oauth_frontend_origin')
+        response = redirect(f'{frontend_origin.rstrip("/")}/auth/callback')
+        refresh = RefreshToken.for_user(user)
+        set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        return response
 
 
 class RegisterView(CsrfProtectedAPIView):

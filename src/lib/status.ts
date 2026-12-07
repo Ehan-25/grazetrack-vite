@@ -36,6 +36,23 @@ export function getStatus(field: Field): FieldStatus {
   return { label: `Resting · ${Math.max(0, target - rest)} days to go`, cls: 'resting' };
 }
 
+export function getStatusDescription(field: Field): string {
+  const status = getStatus(field);
+  if (status.cls === 'none') return 'No grazing history has been recorded for this field.';
+  if (status.cls === 'grazing') return 'Grazing is currently active in this field.';
+  if (status.cls === 'ready') return `The ${field.restTarget}-day rest target has been met.`;
+  if (status.cls === 'danger') return 'Review this field before planning more grazing.';
+
+  const latest = loadEvents()
+    .filter((event) => event.fieldId === field.id)
+    .sort((a, b) => b.endDate.localeCompare(a.endDate) || b.startDate.localeCompare(a.startDate))[0];
+  if (latest?.startDate && latest.startDate > todayStr()) {
+    return `Grazing is planned to start on ${latest.startDate}.`;
+  }
+  const daysToGo = Math.max(0, field.restTarget - daysSince(latest?.endDate ?? todayStr()));
+  return `${daysToGo} ${daysToGo === 1 ? 'day' : 'days'} of rest remaining before the ${field.restTarget}-day target.`;
+}
+
 export function getReadinessPct(field: Field): number {
   const events = loadEvents()
     .filter((e) => e.fieldId === field.id)

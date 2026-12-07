@@ -1,7 +1,7 @@
 // ============================================================
 //  localStore.ts — the offline source of truth. Every read/write in
 //  the app goes through here first, so the app is ALWAYS usable with
-//  zero connectivity — the Django API (sync.ts) is purely a background
+//  zero connectivity — Supabase sync (sync.ts) is purely a background
 //  target, never something a screen waits on.
 //
 //  Mirrors the original vanilla-JS app's gt-data.js: three separate
@@ -10,7 +10,7 @@
 //  calls; here it's a CustomEvent any component can subscribe to).
 // ============================================================
 
-import type { Field, GrazingEvent, AnimalGroup, MilkRecord, FarmProfile } from './types';
+import { DEFAULT_APP_PREFERENCES, type AppPreferences, type Field, type GrazingEvent, type AnimalGroup, type MilkRecord, type FarmProfile } from './types';
 
 const KEYS = {
   fields: 'gt_fields',
@@ -18,6 +18,7 @@ const KEYS = {
   groups: 'gt_groups',
   milk: 'gt_milk_records',
   farm: 'gt_farm',
+  preferences: 'gt_preferences',
 } as const;
 const ACTIVE_ACCOUNT_KEY = 'gt_active_account';
 let activeAccountId = localStorage.getItem(ACTIVE_ACCOUNT_KEY);
@@ -149,6 +150,36 @@ export function saveFarmProfile(profile: FarmProfile | null) {
     emitChange();
   } catch (e: any) {
     if (e?.name === 'QuotaExceededError') alert('Storage full! Export a backup first.');
+  }
+}
+
+export function loadAppPreferences(): AppPreferences {
+  try {
+    const raw = localStorage.getItem(getScopedStorageKey(KEYS.preferences));
+    if (!raw) return DEFAULT_APP_PREFERENCES;
+    const parsed = JSON.parse(raw) as Partial<AppPreferences>;
+    return {
+      compactDashboard: typeof parsed.compactDashboard === 'boolean' ? parsed.compactDashboard : DEFAULT_APP_PREFERENCES.compactDashboard,
+      showWeather: typeof parsed.showWeather === 'boolean' ? parsed.showWeather : DEFAULT_APP_PREFERENCES.showWeather,
+      showRecentEvents: typeof parsed.showRecentEvents === 'boolean' ? parsed.showRecentEvents : DEFAULT_APP_PREFERENCES.showRecentEvents,
+      showStockingRates: typeof parsed.showStockingRates === 'boolean' ? parsed.showStockingRates : DEFAULT_APP_PREFERENCES.showStockingRates,
+    };
+  } catch {
+    localStorage.removeItem(getScopedStorageKey(KEYS.preferences));
+    return DEFAULT_APP_PREFERENCES;
+  }
+}
+
+export function saveAppPreferences(preferences: AppPreferences) {
+  try {
+    localStorage.setItem(getScopedStorageKey(KEYS.preferences), JSON.stringify(preferences));
+    window.dispatchEvent(new CustomEvent('gt:data-changed'));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+      alert('Storage full! Export a backup first.');
+      return;
+    }
+    throw error;
   }
 }
 

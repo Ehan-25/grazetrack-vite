@@ -1,8 +1,9 @@
-import { loadEvents, loadFields, loadGroups, loadMilkRecords } from '@/lib/localStore';
+import { loadEvents, loadFarmProfile, loadFields, loadGroups, loadMilkRecords } from '@/lib/localStore';
 import { summarizeMilkByCamp } from '@/lib/milk';
-import { getReadinessPct, getStatus } from '@/lib/status';
+import { getReadinessPct, getStatus, getStatusDescription } from '@/lib/status';
 import { addDays, daysBetween, daysSince, todayStr } from '@/lib/utils';
 import { useGtRefresh } from '@/lib/useGtRefresh';
+import { isMilkProductionEnabled } from '@/lib/farmFeatures';
 
 interface Props {
   onSelectField: (id: string) => void;
@@ -16,7 +17,8 @@ export default function Analytics({ onSelectField }: Props) {
   const fields = loadFields();
   const events = loadEvents();
   const groups = loadGroups();
-  const milkRecords = loadMilkRecords();
+  const milkEnabled = isMilkProductionEnabled(loadFarmProfile());
+  const milkRecords = milkEnabled ? loadMilkRecords() : [];
   const milkByCamp = summarizeMilkByCamp(milkRecords, fields);
   const today = todayStr();
   const trailingYearStart = addDays(today, -364);
@@ -116,7 +118,7 @@ export default function Analytics({ onSelectField }: Props) {
                   return (
                     <tr key={field.id} className="analytics-table-row">
                       <td><button type="button" className="analytics-field-link" onClick={() => onSelectField(field.id)}>{field.name}</button></td>
-                      <td><span className={`pill pill-${getStatus(field).cls}`}>{getStatus(field).label}</span></td>
+                      <td><span className={`pill pill-${getStatus(field).cls}`} title={getStatusDescription(field)}>{getStatus(field).label}</span></td>
                       <td>{history.length}</td>
                       <td>{totalDays}</td>
                       <td>{last ? `${daysSince(last.endDate)}d ago` : 'Never'}</td>

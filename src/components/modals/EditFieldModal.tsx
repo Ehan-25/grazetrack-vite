@@ -14,6 +14,7 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
   const field = loadFields().find((f) => f.id === fieldId);
 
   const [name, setName] = useState(field?.name ?? '');
+  const [notes, setNotes] = useState(field?.notes ?? '');
   const [type, setType] = useState<FieldType>(field?.type ?? 'pasture');
   const [restTarget, setRestTarget] = useState(field?.restTarget ?? 42);
   const [maxAU, setMaxAU] = useState(field?.maxAUperHa != null ? String(field.maxAUperHa) : '');
@@ -44,6 +45,7 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
     fields[idx] = {
       ...fields[idx],
       name: trimmed,
+      notes: notes.trim(),
       type,
       restTarget,
       maxAUperHa: maxStocking.value,
@@ -77,6 +79,17 @@ export default function EditFieldModal({ fieldId, onSaved, onClose }: Props) {
           maxLength={40}
           value={name}
           onChange={(e) => { setName(e.target.value); setError(''); }}
+        />
+      </div>
+      <div className="fg">
+        <label htmlFor="edit-field-notes">Notes</label>
+        <textarea
+          id="edit-field-notes"
+          rows={3}
+          maxLength={2000}
+          placeholder="Optional notes about this field"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
         />
       </div>
       <div className="frow">

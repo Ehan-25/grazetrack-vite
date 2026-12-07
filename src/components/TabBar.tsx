@@ -17,24 +17,23 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 interface Props {
   active: Tab;
   farmName: string;
+  showMilk: boolean;
   onChange: (tab: Tab) => void;
   onMenu: () => void;
 }
 
-export default function TabBar({ active, farmName, onChange, onMenu }: Props) {
+export default function TabBar({ active, farmName, showMilk, onChange, onMenu }: Props) {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const signedIn = hasApiSession();
 
   useEffect(() => {
-    if (!hasApiSession()) {
-      setAccountEmail(null);
-      return;
-    }
+    if (!signedIn) return;
     let cancelled = false;
     getCurrentAccount()
       .then((account) => { if (!cancelled) setAccountEmail(account.email); })
       .catch(() => { if (!cancelled) setAccountEmail(null); });
     return () => { cancelled = true; };
-  }, []);
+  }, [signedIn]);
 
   async function signOut() {
     await logoutAccount().catch(() => undefined);
@@ -50,7 +49,7 @@ export default function TabBar({ active, farmName, onChange, onMenu }: Props) {
         <span>Farm</span><strong>{farmName}</strong>
       </div>
       <div className="tab-links" role="tablist" aria-label="Farm workspace">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => tab.id !== 'milk' || showMilk).map((tab) => (
         <button key={tab.id} role="tab" aria-selected={active === tab.id} className={`tab${active === tab.id ? ' active' : ''}`} onClick={() => onChange(tab.id)}>
           <span className="tab-icon"><Icon name={tab.icon} size={17} /></span><span>{tab.label}</span>
         </button>
@@ -65,10 +64,11 @@ export default function TabBar({ active, farmName, onChange, onMenu }: Props) {
           <span className="workspace-account-chevron" aria-hidden="true">⌄</span>
         </summary>
         <div className="workspace-account-menu">
-          {accountEmail ? (
+          {signedIn ? (
             <>
-              <span className="workspace-account-email">{accountEmail}</span>
+              <span className="workspace-account-email">{accountEmail ?? 'Account details unavailable offline'}</span>
               <Link to="/account" className="workspace-account-link">Account settings</Link>
+              <Link to="/settings" className="workspace-account-link">System &amp; data</Link>
               <button type="button" className="workspace-account-signout" onClick={() => void signOut()}>Sign out</button>
             </>
           ) : (

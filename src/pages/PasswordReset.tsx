@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { clearApiSession, confirmPasswordReset, requestPasswordReset } from '@/lib/api';
+import { confirmPasswordReset, logoutAccount, requestPasswordReset } from '@/lib/api';
 
 export default function PasswordReset() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const uid = searchParams.get('uid') ?? '';
-  const token = searchParams.get('token') ?? '';
-  const completingReset = Boolean(uid && token);
+  const completingReset = Boolean(searchParams.has('code') || searchParams.get('type') === 'recovery' || window.location.hash.includes('type=recovery'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -40,9 +38,9 @@ export default function PasswordReset() {
     }
     setBusy(true);
     try {
-      const result = await confirmPasswordReset(uid, token, password, confirmPassword);
+      const result = await confirmPasswordReset(password, confirmPassword);
       setNotice(result.detail);
-      clearApiSession();
+      await logoutAccount();
       window.setTimeout(() => navigate('/', { replace: true }), 1200);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'This reset link is invalid or expired. Request a new one.');

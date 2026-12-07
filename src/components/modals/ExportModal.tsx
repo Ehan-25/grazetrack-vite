@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import Modal from './Modal';
 import { exportJSON, exportGeoJSON, exportCSV, exportMilkCSV, importJSON, clearAllData } from '@/lib/export';
+import { isMilkProductionEnabled } from '@/lib/farmFeatures';
+import { loadFarmProfile } from '@/lib/localStore';
 
 interface Props {
   onClose: () => void;
@@ -8,6 +10,7 @@ interface Props {
 
 export default function ExportModal({ onClose }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const milkEnabled = isMilkProductionEnabled(loadFarmProfile());
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -53,9 +56,9 @@ export default function ExportModal({ onClose }: Props) {
       <button className="exp-row" onClick={exportCSV}>
         Export events CSV
       </button>
-      <button className="exp-row" onClick={exportMilkCSV}>
+      {milkEnabled && <button className="exp-row" onClick={exportMilkCSV}>
         Export milk production CSV
-      </button>
+      </button>}
       <label className="exp-row">
         Import JSON backup
         <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />

@@ -1,13 +1,8 @@
 import type { AnimalGroup, FarmProfile, Field, GrazingEvent, MilkRecord } from './types';
 import { setActiveAccount } from './localStore';
-
-const DEFAULT_API_HOST = typeof window !== 'undefined' && window.location.hostname
-  ? window.location.hostname
-  : 'localhost';
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
-  || `${typeof window !== 'undefined' ? window.location.protocol : 'http:'}//${DEFAULT_API_HOST}:8000/api`;
-const SESSION_KEY = 'gt_api_session';
-const LEGACY_TOKEN_KEYS = ['gt_api_access', 'gt_api_refresh'];
+import { getSupabaseAnonKey, getSupabaseClient, getSupabaseUrl, isSupabaseConfigured } from './supabase';
+const SESSION_KEY = 'gt_supabase_session';
+const LEGACY_SESSION_KEY = 'gt_api_session';
 
 type AuthMode = 'signin' | 'signup';
 
@@ -20,158 +15,172 @@ export type FarmData = {
   updated_at: string | null;
 };
 
-
-type SessionResponse = {
-  user: { id: number; email: string };
+export type FarmDataInput = {
+  fields: Field[];
+  events: GrazingEvent[];
+  groups: AnimalGroup[];
+  milk_records: MilkRecord[];
+  farm: FarmProfile | null;
+  expected_updated_at: string | null;
 };
 
-export type AccountInfo = { id: number; email: string; date_joined: string };
-
-let csrfToken: string | null = null;
-
-if (typeof window !== 'undefined') {
-  for (const key of LEGACY_TOKEN_KEYS) localStorage.removeItem(key);
-}
+export type AccountInfo = { id: string; email: string; date_joined: string };
+export type OAuthProvider = 'google' | 'apple' | 'azure';
+export type OAuthProviderStatus = Record<OAuthProvider, boolean>;
+let authSubscription: { unsubscribe: () => void } | null = null;
 
 export function hasApiSession() {
   return localStorage.getItem(SESSION_KEY) === '1';
 }
 
-let authExpired = false;
-
 export function isAuthExpired() {
-  return authExpired;
+  return !hasApiSession();
 }
 
-function saveSession(userId: number) {
-  authExpired = false;
-  localStorage.setItem(SESSION_KEY, '1');
-  setActiveAccount(userId);
-}
-
-export function clearApiSession() {
-  localStorage.removeItem(SESSION_KEY);
-  for (const key of LEGACY_TOKEN_KEYS) localStorage.removeItem(key);
-  csrfToken = null;
-  setActiveAccount(null);
+function updateLocalSession(user: { id: string } | null) {
+  localStorage.removeItem(LEGACY_SESSION_KEY);
+  if (user) {
+    localStorage.setItem(SESSION_KEY, '1');
+    setActiveAccount(user.id);
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+    setActiveAccount(null);
+  }
   window.dispatchEvent(new CustomEvent('gt:auth-changed'));
 }
 
-async function getCsrfToken() {
-  if (csrfToken) return csrfToken;
-  const response = await fetch(`${API_URL}/auth/csrf/`, { credentials: 'include' });
-  if (!response.ok) throw await responseError(response);
-  const body = await response.json() as { csrfToken: string };
-  csrfToken = body.csrfToken;
-  return csrfToken;
+export function clearApiSession() {
+  updateLocalSession(null);
 }
 
-async function responseError(response: Response) {
-  const body = await response.json().catch(() => null) as Record<string, unknown> | null;
-  const firstMessage = body && Object.values(body).flatMap((value) =>
-    Array.isArray(value) ? value : [value],
-  ).find((value) => typeof value === 'string');
-  const error = new Error(typeof firstMessage === 'string' ? firstMessage : `Request failed (${response.status}).`);
-  Object.assign(error, { status: response.status });
-  return error;
+export async function initializeAuth() {
+  if (!isSupabaseConfigured()) {
+    clearApiSession();
+    return;
+  }
+  const supabase = getSupabaseClient();
+  if (!authSubscription) {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      updateLocalSession(session?.user ?? null);
+    });
+    authSubscription = data.subscription;
+  }
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  updateLocalSession(data.session?.user ?? null);
 }
 
 export async function authenticate(email: string, password: string, mode: AuthMode, confirmPassword?: string, fullName?: string) {
-  const token = await getCsrfToken();
-  const response = await fetch(`${API_URL}/auth/${mode === 'signin' ? 'login' : 'register'}/`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
-    body: JSON.stringify({
-      email: email.trim(),
-      password,
-      ...(mode === 'signup' ? { confirm_password: confirmPassword, full_name: fullName?.trim() } : {}),
-    }),
+  const supabase = getSupabaseClient();
+  if (mode === 'signin') {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw error;
+    updateLocalSession(data.user);
+    return { needsEmailConfirmation: false };
+  }
+  if (password !== confirmPassword) throw new Error('Passwords do not match.');
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { data: { full_name: fullName?.trim() ?? '' } },
   });
-  if (!response.ok) throw await responseError(response);
-  const session = await response.json() as SessionResponse;
-  saveSession(session.user.id);
+  if (error) throw error;
+  updateLocalSession(data.session?.user ?? null);
+  return { needsEmailConfirmation: !data.session };
 }
 
-export function requestPasswordReset(email: string) {
-  return apiRequest<{ detail: string }>('/auth/password-reset/', {
-    method: 'POST',
-    body: JSON.stringify({ email: email.trim() }),
+export async function getOAuthProviders(): Promise<OAuthProviderStatus> {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey) throw new Error('Supabase is not configured.');
+  const response = await fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, {
+    headers: { apikey: anonKey },
   });
+  if (!response.ok) throw new Error('Could not load Supabase sign-in providers.');
+  const settings = await response.json() as { external?: Record<string, boolean> };
+  return {
+    google: settings.external?.google === true,
+    apple: settings.external?.apple === true,
+    azure: settings.external?.azure === true,
+  };
 }
 
-export function confirmPasswordReset(uid: string, token: string, password: string, confirmPassword: string) {
-  return apiRequest<{ detail: string }>('/auth/password-reset/confirm/', {
-    method: 'POST',
-    body: JSON.stringify({ uid, token, password, confirm_password: confirmPassword }),
+export async function beginOAuthSignIn(provider: OAuthProvider) {
+  const redirectTo = `${window.location.origin}/auth/callback`;
+  const { error } = await getSupabaseClient().auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo,
+      ...(provider === 'azure' ? { scopes: 'email profile openid' } : {}),
+    },
   });
+  if (error) throw error;
 }
 
-export function getCurrentAccount() {
-  return apiRequest<AccountInfo>('/auth/me/');
+export async function completeOAuthSignIn() {
+  const { data, error } = await getSupabaseClient().auth.getUser();
+  if (error) throw error;
+  updateLocalSession(data.user);
 }
 
-export function changeAccountPassword(currentPassword: string, newPassword: string) {
-  return apiRequest<{ detail: string }>('/auth/password/', {
-    method: 'POST',
-    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+export async function requestPasswordReset(email: string) {
+  const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/reset-password`,
   });
+  if (error) throw error;
+  return { detail: 'If an account exists for that email, a password reset link has been sent.' };
+}
+
+export async function confirmPasswordReset(password: string, confirmPassword: string) {
+  if (password !== confirmPassword) throw new Error('Passwords do not match.');
+  const { error } = await getSupabaseClient().auth.updateUser({ password });
+  if (error) throw error;
+  return { detail: 'Your password has been updated.' };
+}
+
+export async function getCurrentAccount(): Promise<AccountInfo> {
+  const { data, error } = await getSupabaseClient().auth.getUser();
+  if (error) throw error;
+  return {
+    id: data.user.id,
+    email: data.user.email ?? '',
+    date_joined: data.user.created_at,
+  };
+}
+
+export async function changeAccountPassword(newPassword: string) {
+  const { error } = await getSupabaseClient().auth.updateUser({ password: newPassword });
+  if (error) throw error;
+  return { detail: 'Password updated.' };
 }
 
 export async function logoutAccount() {
-  try {
-    if (hasApiSession()) await apiRequest<{ detail: string }>('/auth/logout/', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-  } finally {
-    clearApiSession();
-  }
+  const { error } = await getSupabaseClient().auth.signOut();
+  if (error) throw error;
+  updateLocalSession(null);
 }
 
-async function refreshAccessToken() {
-  try {
-    const token = await getCsrfToken();
-    const response = await fetch(`${API_URL}/auth/refresh/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
-      body: JSON.stringify({}),
-    });
-    if (!response.ok) {
-      authExpired = true;
-      return null;
-    }
-    return true;
-  } catch {
-    return null;
-  }
+export async function getFarmData(): Promise<FarmData | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('grazetrack_farm_data')
+    .select('fields,events,groups,milk_records,farm,updated_at')
+    .maybeSingle();
+  if (error) throw error;
+  return data as FarmData | null;
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
-  const method = (init.method ?? 'GET').toUpperCase();
-  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
-    headers.set('X-CSRFToken', await getCsrfToken());
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-  const signal = init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
-  try {
-  let response = await fetch(`${API_URL}${path}`, { ...init, headers, signal, credentials: 'include' });
-  if (response.status === 401 && hasApiSession()) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      response = await fetch(`${API_URL}${path}`, { ...init, headers, signal, credentials: 'include' });
-    } else {
-      clearApiSession();
-    }
-  }
-  if (!response.ok) throw await responseError(response);
-  return await response.json() as T;
-  } finally {
-    clearTimeout(timeout);
-  }
+export async function saveFarmData(input: FarmDataInput): Promise<FarmData | { conflict: true }> {
+  const { data, error } = await getSupabaseClient().rpc('save_grazetrack_farm_data', {
+    p_fields: input.fields,
+    p_events: input.events,
+    p_groups: input.groups,
+    p_milk_records: input.milk_records,
+    p_farm: input.farm,
+    p_expected_updated_at: input.expected_updated_at,
+  });
+  if (error) throw error;
+  const result = data as { conflict: boolean; farm_data?: FarmData };
+  if (result.conflict) return { conflict: true };
+  if (!result.farm_data) throw new Error('Supabase did not return the saved farm data.');
+  return result.farm_data;
 }

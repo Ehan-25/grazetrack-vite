@@ -111,6 +111,7 @@ REST_FRAMEWORK = {
         'auth_register': '3/hour',
         'auth_reset': '3/hour',
         'auth_refresh': '10/minute',
+        'auth_oauth': '10/minute',
         'farm_data': '60/minute',
     },
 }
@@ -166,6 +167,11 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'GrazingTrack <no-reply@grazingtrack.local>')
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get('GOOGLE_OAUTH_CLIENT_ID', '')
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET', '')
+MICROSOFT_OAUTH_CLIENT_ID = os.environ.get('MICROSOFT_OAUTH_CLIENT_ID', '')
+MICROSOFT_OAUTH_CLIENT_SECRET = os.environ.get('MICROSOFT_OAUTH_CLIENT_SECRET', '')
+MICROSOFT_OAUTH_TENANT_ID = os.environ.get('MICROSOFT_OAUTH_TENANT_ID', '')
 
 CACHES = {
     'default': {

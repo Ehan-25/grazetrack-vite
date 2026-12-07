@@ -16,6 +16,7 @@ export interface FieldGeometry {
 export interface Field {
   id: string;
   name: string;
+  notes?: string;
   type: FieldType;
   restTarget: number; // days
   maxAUperHa: number | null;
@@ -72,6 +73,37 @@ export interface FarmProfile {
     accuracyM: number;
     capturedAt: string;
   } | null;
+  farmType?: FarmType;
+  milkProductionEnabled?: boolean;
+}
+
+export interface AppPreferences {
+  compactDashboard: boolean;
+  showWeather: boolean;
+  showRecentEvents: boolean;
+  showStockingRates: boolean;
+}
+
+export const DEFAULT_APP_PREFERENCES: AppPreferences = {
+  compactDashboard: true,
+  showWeather: true,
+  showRecentEvents: false,
+  showStockingRates: false,
+};
+
+export const FARM_TYPE_OPTIONS = [
+  { value: 'dairy', label: 'Dairy (cattle, sheep or goats)' },
+  { value: 'beef', label: 'Beef cattle' },
+  { value: 'sheep', label: 'Sheep (meat or wool)' },
+  { value: 'goats', label: 'Goats' },
+  { value: 'mixed', label: 'Mixed livestock' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+export type FarmType = typeof FARM_TYPE_OPTIONS[number]['value'];
+
+export function isFarmType(value: string): value is FarmType {
+  return FARM_TYPE_OPTIONS.some((option) => option.value === value);
 }
 
 export type FieldStatusClass = 'none' | 'grazing' | 'resting' | 'ready' | 'danger';

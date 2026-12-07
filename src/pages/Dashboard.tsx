@@ -1,5 +1,5 @@
-import { loadFields, loadEvents } from '@/lib/localStore';
-import { getStatus } from '@/lib/status';
+import { loadAppPreferences, loadFields, loadEvents } from '@/lib/localStore';
+import { getStatus, getStatusDescription } from '@/lib/status';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { fmtDate, daysBetween, todayStr } from '@/lib/utils';
 import { loadFarmProfile, saveFarmProfile } from '@/lib/localStore';
@@ -23,6 +23,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
 
   const fields = loadFields();
   const events = loadEvents();
+  const preferences = loadAppPreferences();
   const today = todayStr();
   const thisMonth = today.slice(0, 7);
   const totalHa = fields.reduce((s, f) => s + f.areaHa, 0);
@@ -56,7 +57,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
   return (
-    <div className="sv">
+    <div className={`sv dashboard-view${preferences.compactDashboard ? ' dashboard-compact' : ''}`}>
       <header className="page-heading">
         <div>
           <p className="page-heading-kicker">FARM OVERVIEW</p>
@@ -77,7 +78,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
         ))}
       </div>
 
-      <div className="cr">
+      <div className={`cr dashboard-overview${preferences.showWeather ? '' : ' dashboard-overview-no-weather'}`}>
         <div className="card clg">
           <div className="card-title">Field status overview</div>
           {fields.length ? (
@@ -90,6 +91,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
                     key={f.id}
                     className="status-tile"
                     style={{ background: statusFillColor(f, s) }}
+                    title={`${s.label}: ${getStatusDescription(f)}`}
                     onClick={() => onSelectField(f.id)}
                     aria-label={`${f.name}, ${f.areaHa.toFixed(1)} hectares, ${s.label}. Show on map`}
                   >
@@ -105,7 +107,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
             <p style={{ color: '#9ca3af', fontSize: 12 }}>No fields yet.</p>
           )}
         </div>
-        <WeatherCard
+        {preferences.showWeather && <WeatherCard
           location={loadFarmProfile()?.location ?? null}
           onPickMap={onPickFarmLocation}
           onSaveFarmLocation={(location) => {
@@ -114,11 +116,11 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
               ? { ...profile, location }
               : { name: 'My Farm', deviceMode: 'multiple', location });
           }}
-        />
+        />}
       </div>
 
-      <div className="cr">
-        <div className="card clg">
+      {(preferences.showRecentEvents || preferences.showStockingRates) && <div className="cr dashboard-secondary">
+        {preferences.showRecentEvents && <div className="card clg">
           <div className="card-title">Recent grazing events</div>
           {recent.length ? (
             <table className="htbl">
@@ -149,9 +151,9 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
           ) : (
             <p className="no-history">No events logged yet.</p>
           )}
-        </div>
+        </div>}
 
-        <div className="card">
+        {preferences.showStockingRates && <div className="card">
           <div className="card-title">Stocking rates</div>
           {stocking.length ? (
             stocking.map(({ field, auHa, over }) => (
@@ -165,8 +167,8 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
           ) : (
             <p style={{ color: '#9ca3af', fontSize: 12 }}>No events yet.</p>
           )}
-        </div>
-      </div>
+        </div>}
+      </div>}
     </div>
   );
 }

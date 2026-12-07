@@ -1,14 +1,9 @@
 // ============================================================
-//  sync.ts — background bridge between the offline localStore and
-//  Django farm-data API (one row per user, JSON fields). Mirrors the original app's
-//  scheduleSyncToApi(): whole-blob push, debounced, fires on
-//  reconnect.
-//
-//  Nothing in the UI ever awaits this. It is fire-and-forget: local
-//  writes always succeed instantly; sync just tries to catch up.
+//  sync.ts — reconcile the local-first farm records with the
+//  authenticated user's Supabase row, including offline edits.
 // ============================================================
 
-import { apiRequest, hasApiSession, isAuthExpired, type FarmData } from './api';
+import { getFarmData, hasApiSession, isAuthExpired, saveFarmData } from './api';
 import { getScopedStorageKey, loadSyncRecords, saveSyncRecords, loadFarmProfile, saveFarmProfile } from './localStore';
 import { mergeSyncRecords } from './syncMerge';
 export { mergeSyncRecords } from './syncMerge';
@@ -22,18 +17,18 @@ const DEBOUNCE_MS = 2500;
 export type SyncStatus = 'offline' | 'synced' | 'syncing' | 'pending' | 'error' | 'no-account' | 'auth-expired';
 
 let status: SyncStatus = 'offline';
-const listeners = new Set<(s: SyncStatus) => void>();
+const listeners = new Set<(status: SyncStatus) => void>();
 
-function setStatus(s: SyncStatus) {
-  status = s;
-  listeners.forEach((fn) => fn(s));
+function setStatus(nextStatus: SyncStatus) {
+  status = nextStatus;
+  listeners.forEach((listener) => listener(nextStatus));
 }
 
-export function onSyncStatusChange(fn: (s: SyncStatus) => void) {
-  listeners.add(fn);
-  fn(status);
+export function onSyncStatusChange(listener: (status: SyncStatus) => void) {
+  listeners.add(listener);
+  listener(status);
   return () => {
-    listeners.delete(fn);
+    listeners.delete(listener);
   };
 }
 
@@ -58,27 +53,23 @@ async function pushToApi(): Promise<boolean> {
   setStatus('syncing');
   try {
     const records = loadSyncRecords();
-    const response = await apiRequest<FarmData>('/farm-data/', {
-      method: 'PUT',
-      body: JSON.stringify({
-        fields: records.fields,
-        events: records.events,
-        groups: records.groups,
-        milk_records: records.milkRecords,
-        farm: loadFarmProfile(),
-        expected_updated_at: localStorage.getItem(getScopedStorageKey(SERVER_VERSION_KEY)) || null,
-      }),
+    const response = await saveFarmData({
+      fields: records.fields,
+      events: records.events,
+      groups: records.groups,
+      milk_records: records.milkRecords,
+      farm: loadFarmProfile(),
+      expected_updated_at: localStorage.getItem(getScopedStorageKey(SERVER_VERSION_KEY)) || null,
     });
-    localStorage.setItem(getScopedStorageKey(SERVER_VERSION_KEY), response.updated_at ?? '');
-    setStatus('synced');
-    return true;
-  } catch (error) {
-    if ((error as Error & { status?: number }).status === 409) {
+    if ('conflict' in response) {
       await pullFromApiIfNewer();
       return false;
     }
-    if (isAuthExpired()) setStatus('auth-expired');
-    else setStatus('error');
+    localStorage.setItem(getScopedStorageKey(SERVER_VERSION_KEY), response.updated_at ?? '');
+    setStatus('synced');
+    return true;
+  } catch {
+    setStatus(isAuthExpired() ? 'auth-expired' : 'error');
     return false;
   }
 }
@@ -91,10 +82,6 @@ function scheduleSyncToApi() {
   pushTimer = setTimeout(pushToApi, DEBOUNCE_MS);
 }
 
-// Pulls the remote blob once — used right after login, or on first
-// reconnect of a session, to reconcile a device that was offline when
-// changes were made elsewhere. Last-write-wins, same conflict policy
-// as the original app.
 export async function pullFromApiIfNewer() {
   if (!isOnline()) return;
   if (!hasApiSession()) {
@@ -102,19 +89,22 @@ export async function pullFromApiIfNewer() {
     return;
   }
   setStatus('syncing');
-  let data: FarmData | null;
+
+  let data;
   try {
-    data = await apiRequest<FarmData | null>('/farm-data/');
+    data = await getFarmData();
   } catch {
     setStatus(isAuthExpired() ? 'auth-expired' : 'error');
     return;
   }
+
   if (!data || !data.updated_at) {
+    localStorage.setItem(getScopedStorageKey(SERVER_VERSION_KEY), '');
     await pushToApi();
     return;
   }
 
-  const remoteUpdatedAt = new Date(data.updated_at ?? 0).getTime();
+  const remoteUpdatedAt = new Date(data.updated_at).getTime();
   const localUpdatedAt = getLastLocalChange();
   const localRecords = loadSyncRecords();
   const merged = {
@@ -140,14 +130,16 @@ export async function pullFromApiIfNewer() {
   }
 
   localStorage.setItem(getScopedStorageKey(SERVER_VERSION_KEY), data.updated_at);
-  if (JSON.stringify(merged) !== JSON.stringify(data.fields ? {
-    fields: data.fields ?? [], events: data.events ?? [], groups: data.groups ?? [],
+  const remoteRecords = {
+    fields: data.fields ?? [],
+    events: data.events ?? [],
+    groups: data.groups ?? [],
     milkRecords: data.milk_records ?? [],
-  } : merged) || localUpdatedAt > remoteUpdatedAt) {
+  };
+  if (JSON.stringify(merged) !== JSON.stringify(remoteRecords) || localUpdatedAt > remoteUpdatedAt) {
     await pushToApi();
     return;
   }
-
   setStatus('synced');
 }
 
@@ -161,13 +153,15 @@ export function initSync() {
   else if (hasApiSession()) void pullFromApiIfNewer();
   else setStatus('no-account');
 
-  window.addEventListener('online', () => {
-    void pullFromApiIfNewer();
-  });
+  window.addEventListener('online', () => { void pullFromApiIfNewer(); });
   window.addEventListener('offline', () => setStatus('offline'));
   window.addEventListener('gt:dirty', scheduleSyncToApi);
   window.addEventListener('focus', () => { void pullFromApiIfNewer(); });
-  document.addEventListener('visibilitychange', () => {
+  window.addEventListener('gt:auth-changed', () => {
+    if (hasApiSession()) void pullFromApiIfNewer();
+    else setStatus('no-account');
+  });
+  window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void pullFromApiIfNewer();
   });
 }

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { authenticate } from '@/lib/api';
+import { authenticate, beginOAuthSignIn, getOAuthProviders, type OAuthProvider, type OAuthProviderStatus } from '@/lib/api';
 import { pullFromApiIfNewer } from '@/lib/sync';
 
 export default function Login({ onAuthenticated }: { onAuthenticated?: () => void }) {
@@ -11,18 +11,47 @@ export default function Login({ onAuthenticated }: { onAuthenticated?: () => voi
   const [confirmPassword, setConfirmPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState<OAuthProviderStatus>({ google: false, apple: false, azure: false });
+  const [providerLoadError, setProviderLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getOAuthProviders()
+      .then((available) => { if (active) setProviders(available); })
+      .catch((cause: unknown) => {
+        if (active) setProviderLoadError(cause instanceof Error ? cause.message : 'Quick sign-in options could not be loaded.');
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function startOAuth(provider: OAuthProvider) {
+    setError(null);
+    setBusy(true);
+    try {
+      await beginOAuthSignIn(provider);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start provider sign-in.');
+      setBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice('');
     setBusy(true);
     try {
       if (mode === 'signup' && password !== confirmPassword) {
         setError('Passwords do not match.');
         return;
       }
-      await authenticate(email, password, mode, confirmPassword, fullName);
+      const result = await authenticate(email, password, mode, confirmPassword, fullName);
+      if (result.needsEmailConfirmation) {
+        setNotice('Account created. Check your email to confirm your address, then sign in.');
+        return;
+      }
       await pullFromApiIfNewer();
       if (onAuthenticated) onAuthenticated();
       else navigate('/', { replace: true });
@@ -45,6 +74,28 @@ export default function Login({ onAuthenticated }: { onAuthenticated?: () => voi
           <div className="auth-eyebrow">YOUR FARM, IN SYNC</div>
           <h1>{mode === 'signin' ? 'Welcome back' : 'Sign up'}</h1>
           <p className="auth-description">{mode === 'signin' ? 'Sign in to continue to your farm workspace.' : 'Create an account to keep your farm records in sync.'}</p>
+          <div className="oauth-options" aria-label="One-click sign-in options">
+            <button type="button" className="oauth-button" disabled={busy || !providers.google} onClick={() => void startOAuth('google')}>
+              <span className="oauth-provider-icon google-icon" aria-hidden="true">G</span>
+              Continue with Google
+            </button>
+            <button type="button" className="oauth-button" disabled={busy || !providers.azure} onClick={() => void startOAuth('azure')}>
+              <span className="oauth-provider-icon microsoft-icon" aria-hidden="true"><i /><i /><i /><i /></span>
+              Continue with Microsoft
+            </button>
+            {!providers.google && !providers.apple && !providers.azure && (
+              <p className="oauth-setup-note" role={providerLoadError ? 'status' : undefined}>
+                {providerLoadError || 'Google and Microsoft sign-in can be enabled in your Supabase Auth provider settings.'}
+              </p>
+            )}
+            {providers.apple && (
+              <button type="button" className="oauth-button" disabled={busy} onClick={() => void startOAuth('apple')}>
+                <span className="oauth-provider-icon" aria-hidden="true">●</span>
+                Continue with Apple
+              </button>
+            )}
+          </div>
+          <div className="auth-divider"><span>or use email</span></div>
           <div className="auth-fields">
             {mode === 'signup' && (
               <div className="auth-field">
@@ -68,6 +119,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated?: () => voi
             )}
           </div>
           {error && <p className="auth-error" role="alert">{error}</p>}
+          {notice && <p className="auth-success" role="status">{notice}</p>}
           <div className="auth-actions">
             <button type="submit" className="auth-submit" disabled={busy}>
               {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}

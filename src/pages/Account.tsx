@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { changeAccountPassword, getCurrentAccount, hasApiSession, logoutAccount, requestPasswordReset, type AccountInfo } from '@/lib/api';
-import { loadFarmProfile } from '@/lib/localStore';
+import { loadFarmProfile, saveFarmProfile } from '@/lib/localStore';
 import Icon from '@/components/Icon';
+import { isMilkProductionEnabled } from '@/lib/farmFeatures';
+import { FARM_TYPE_OPTIONS, isFarmType, type FarmProfile, type FarmType } from '@/lib/types';
 
 export default function Account() {
   const navigate = useNavigate();
+  const [farm, setFarm] = useState<FarmProfile | null>(() => loadFarmProfile());
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [farmName, setFarmName] = useState(() => loadFarmProfile()?.name ?? '');
+  const [farmType, setFarmType] = useState<FarmType>(() => loadFarmProfile()?.farmType ?? 'mixed');
+  const [milkProductionEnabled, setMilkProductionEnabled] = useState(() => isMilkProductionEnabled(loadFarmProfile()));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [farmError, setFarmError] = useState('');
+  const [farmNotice, setFarmNotice] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -37,9 +44,8 @@ export default function Account() {
     }
     setBusy(true);
     try {
-      const result = await changeAccountPassword(currentPassword, newPassword);
+      const result = await changeAccountPassword(newPassword);
       setNotice(result.detail);
-      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (cause) {
@@ -52,6 +58,30 @@ export default function Account() {
   async function handleSignOut() {
     await logoutAccount().catch(() => undefined);
     navigate('/', { replace: true });
+  }
+
+  function handleFarmSettingsSave(event: React.FormEvent) {
+    event.preventDefault();
+    setFarmError('');
+    setFarmNotice('');
+    const currentFarm = loadFarmProfile();
+    if (!currentFarm) {
+      setFarmError('Complete farm setup before changing farm preferences.');
+      return;
+    }
+    if (!farmName.trim()) {
+      setFarmError('Enter a farm name.');
+      return;
+    }
+    const updatedFarm = {
+      ...currentFarm,
+      name: farmName.trim(),
+      farmType,
+      milkProductionEnabled,
+    };
+    saveFarmProfile(updatedFarm);
+    setFarm(updatedFarm);
+    setFarmNotice('Farm preferences saved.');
   }
 
   async function handleResetEmail() {
@@ -69,8 +99,6 @@ export default function Account() {
     }
   }
 
-  const farm = loadFarmProfile();
-
   return (
     <main className="account-page">
       <header className="account-page-header">
@@ -83,18 +111,23 @@ export default function Account() {
             <p>Manage your sign-in and keep your farm records secure.</p>
           </div>
         </div>
+        <nav className="settings-page-nav" aria-label="Settings pages">
+          <span aria-current="page">Profile &amp; account</span>
+          <Link to="/settings">System &amp; data</Link>
+        </nav>
       </header>
 
       <div className="account-grid">
         <section className="card account-profile-card">
           <div className="account-section-heading">
-            <span className="account-avatar" aria-hidden="true">{account?.email.slice(0, 1).toUpperCase() ?? '·'}</span>
+            <span className="account-avatar" aria-hidden="true">{account?.email.slice(0, 1).toUpperCase() ?? 'G'}</span>
             <div><h2>Profile</h2><p>Account details used for farm sync.</p></div>
           </div>
           {loading ? <p className="account-muted" aria-live="polite">Loading account details…</p> : (
             <dl className="account-details">
               <div><dt>Email</dt><dd>{account?.email ?? 'Unavailable'}</dd></div>
               <div><dt>Farm</dt><dd>{farm?.name || 'Farm name not set'}</dd></div>
+              <div><dt>Farm type</dt><dd>{FARM_TYPE_OPTIONS.find((option) => option.value === farm?.farmType)?.label ?? 'Not set'}</dd></div>
               <div><dt>Member since</dt><dd>{account ? new Date(account.date_joined).toLocaleDateString() : '—'}</dd></div>
             </dl>
           )}
@@ -103,13 +136,43 @@ export default function Account() {
           </button>
         </section>
 
+        <section className="card account-farm-card">
+          <div className="account-section-heading">
+            <span className="account-key-icon" aria-hidden="true">⌂</span>
+            <div><h2>Farm workspace</h2><p>Choose the tools that fit your operation. Turning off milk tracking keeps existing records but hides them from farm views and exports.</p></div>
+          </div>
+          <form className="account-password-form" onSubmit={handleFarmSettingsSave}>
+            <div className="fg">
+              <label htmlFor="account-farm-name">Farm name</label>
+              <input id="account-farm-name" maxLength={80} required value={farmName} onChange={(event) => setFarmName(event.target.value)} />
+            </div>
+            <div className="fg">
+              <label htmlFor="account-farm-type">Main farm type</label>
+              <select id="account-farm-type" value={farmType} onChange={(event) => {
+                const nextType = event.target.value;
+                if (!isFarmType(nextType)) return;
+                setFarmType(nextType);
+                setMilkProductionEnabled(nextType === 'dairy');
+              }}>
+                {FARM_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </div>
+            <label className="farm-feature-toggle account-farm-toggle">
+              <input type="checkbox" checked={milkProductionEnabled} onChange={(event) => setMilkProductionEnabled(event.target.checked)} />
+              <span><strong>Show milk production tools</strong><small>Useful for dairy herds and mixed farms that record milk.</small></span>
+            </label>
+            {farmError && <p className="account-message error" role="alert">{farmError}</p>}
+            {farmNotice && <p className="account-message success" role="status">{farmNotice}</p>}
+            <button className="btn-primary account-password-submit" type="submit" disabled={!farm}>Save farm preferences</button>
+          </form>
+        </section>
+
         <section className="card account-password-card">
           <div className="account-section-heading">
             <span className="account-key-icon" aria-hidden="true">⌑</span>
             <div><h2>Change password</h2><p>Use at least 8 characters and choose a password you don’t use elsewhere.</p></div>
           </div>
           <form className="account-password-form" onSubmit={handlePasswordChange}>
-            <div className="fg"><label htmlFor="current-password">Current password</label><input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div>
             <div className="fg"><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></div>
             <div className="fg"><label htmlFor="confirm-password">Confirm new password</label><input id="confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></div>
             {error && <p className="account-message error" role="alert">{error}</p>}

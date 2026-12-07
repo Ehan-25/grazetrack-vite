@@ -1,5 +1,5 @@
 import { loadFields, loadEvents, saveEvents } from '@/lib/localStore';
-import { getStatus, getReadinessPct } from '@/lib/status';
+import { getStatus, getReadinessPct, getStatusDescription } from '@/lib/status';
 import { todayStr, daysSince, daysBetween, fmtDate, cap } from '@/lib/utils';
 
 interface Props {
@@ -70,7 +70,7 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
       <div className="detail-row">
         <span className="detail-key">Status</span>
         <span className="detail-val">
-          <span className={`pill pill-${status.cls}`}>{status.label}</span>
+          <span className={`pill pill-${status.cls}`} title={getStatusDescription(field)}>{status.label}</span>
         </span>
       </div>
       <div className="detail-row">
@@ -89,6 +89,12 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
         <span className="detail-key">Events logged</span>
         <span className="detail-val">{events.length}</span>
       </div>
+      {field.notes && (
+        <div className="detail-row field-notes-row">
+          <span className="detail-key">Notes</span>
+          <span className="detail-val">{field.notes}</span>
+        </div>
+      )}
 
       <div className="rest-prog">
         <div className="rest-prog-fill" style={{ width: `${pct}%`, background: barClr }} />

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, Link } from 'react-router-dom';
 import Home from '@/pages/Home';
 import Login from '@/pages/Login';
 import Onboarding from '@/pages/Onboarding';
 import Account from '@/pages/Account';
+import SystemSettings from '@/pages/SystemSettings';
 import PasswordReset from '@/pages/PasswordReset';
-import { hasApiSession } from '@/lib/api';
+import OAuthCallback from '@/pages/OAuthCallback';
+import { hasApiSession, initializeAuth } from '@/lib/api';
 import { loadFarmProfile } from '@/lib/localStore';
 import { pullFromApiIfNewer } from '@/lib/sync';
 
@@ -35,6 +38,38 @@ function Startup() {
   return needsSetup
     ? <Onboarding onComplete={() => setNeedsSetup(false)} />
     : <Home />;
+}
+
+function AuthBootstrap({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    initializeAuth()
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : 'Could not initialize Supabase authentication.');
+        }
+      })
+      .finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  if (!ready) {
+    return <main className="auth-callback-screen"><p role="status">Connecting to Supabase…</p></main>;
+  }
+  if (error) {
+    return (
+      <main className="auth-callback-screen">
+        <p role="alert">Could not connect to Supabase: {error}</p>
+        <button className="auth-submit" type="button" onClick={() => { setReady(false); setError(null); setAttempt((value) => value + 1); }}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  return children;
 }
 
 function PrivacyPolicy() {
@@ -90,14 +125,18 @@ function TermsOfUse() {
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Startup />} />
-        <Route path="/reset-password" element={<PasswordReset />} />
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="/terms" element={<TermsOfUse />} />
-      </Routes>
+      <AuthBootstrap>
+        <Routes>
+          <Route path="/" element={<Startup />} />
+          <Route path="/reset-password" element={<PasswordReset />} />
+          <Route path="/auth/callback" element={<OAuthCallback />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/settings" element={<SystemSettings />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsOfUse />} />
+        </Routes>
+      </AuthBootstrap>
     </BrowserRouter>
   );
 }

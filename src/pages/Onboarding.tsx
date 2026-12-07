@@ -1,18 +1,35 @@
 import { useState } from 'react';
 import { saveFarmProfile, saveGroups } from '@/lib/localStore';
 import { positiveInteger, uid } from '@/lib/utils';
-import type { AnimalGroup, FarmProfile } from '@/lib/types';
+import { FARM_TYPE_OPTIONS, isFarmType, type AnimalGroup, type FarmProfile, type FarmType } from '@/lib/types';
 
 type GroupDraft = { name: string; type: AnimalGroup['type']; count: string; herd: string };
 
 const blankGroup = (): GroupDraft => ({ name: '', type: 'cattle', count: '', herd: '' });
+const DEFAULT_ANIMAL_TYPE: Record<FarmType, AnimalGroup['type']> = {
+  dairy: 'cattle',
+  beef: 'cattle',
+  sheep: 'sheep',
+  goats: 'goats',
+  mixed: 'mixed',
+  other: 'mixed',
+};
 
 export default function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [farmName, setFarmName] = useState('');
+  const [farmType, setFarmType] = useState<FarmType | ''>('');
+  const [milkProductionEnabled, setMilkProductionEnabled] = useState(false);
   const [groups, setGroups] = useState<GroupDraft[]>([blankGroup()]);
   const [location, setLocation] = useState<FarmProfile['location']>(null);
   const [locationMessage, setLocationMessage] = useState('Location has not been added.');
   const [error, setError] = useState('');
+
+  function changeFarmType(nextType: FarmType | '') {
+    setFarmType(nextType);
+    setMilkProductionEnabled(nextType === 'dairy');
+    const defaultAnimalType = nextType ? DEFAULT_ANIMAL_TYPE[nextType] : 'cattle';
+    setGroups((items) => items.map((group) => group.name.trim() ? group : { ...group, type: defaultAnimalType }));
+  }
 
   function useDeviceLocation() {
     setError('');
@@ -47,6 +64,10 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
       setError('Enter your farm name to continue.');
       return;
     }
+    if (!farmType) {
+      setError('Choose the main type of your farm to tailor your workspace.');
+      return;
+    }
     const validGroups: AnimalGroup[] = [];
     for (const group of groups) {
       const name = group.name.trim();
@@ -58,7 +79,13 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
       validGroups.push({ id: `grp-${uid()}`, name, type: group.type, count, herd: group.herd.trim() });
     }
     saveGroups(validGroups);
-    saveFarmProfile({ name: farmName.trim(), deviceMode: 'multiple', location });
+    saveFarmProfile({
+      name: farmName.trim(),
+      deviceMode: 'multiple',
+      location,
+      farmType,
+      milkProductionEnabled,
+    });
     onComplete();
   }
 
@@ -72,9 +99,23 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
         <section className="onboarding-content">
           <div className="onboarding-kicker">FARM SETUP</div>
           <h1>Set up your farm</h1>
-              <p className="onboarding-lead">Add the basics now. You can edit animal groups and location later.</p>
+              <p className="onboarding-lead">Add the basics now. Your farm type helps tailor the tools you see. You can edit everything later.</p>
               <form className="onboarding-form farm-form" onSubmit={finishSetup}>
                 <label>Farm name<input autoFocus maxLength={80} required value={farmName} onChange={(event) => setFarmName(event.target.value)} placeholder="e.g. Willow Creek Farm" /></label>
+                <label htmlFor="farm-type">Main farm type
+                  <select id="farm-type" required value={farmType} onChange={(event) => changeFarmType(isFarmType(event.target.value) ? event.target.value : '')}>
+                    <option value="" disabled>Choose your main farm type</option>
+                    {FARM_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label className="farm-feature-toggle">
+                  <input
+                    type="checkbox"
+                    checked={milkProductionEnabled}
+                    onChange={(event) => setMilkProductionEnabled(event.target.checked)}
+                  />
+                  <span><strong>Show milk production tools</strong><small>Turn this on for dairy herds or mixed farms that record milk. Your existing records are kept if you turn it off.</small></span>
+                </label>
                 <div className="setup-section-heading"><strong>Animal groups</strong><button type="button" className="onboarding-text-button" onClick={() => setGroups((items) => [...items, blankGroup()])}>+ Add group</button></div>
                 <div className="setup-groups">
                   {groups.map((group, index) => (

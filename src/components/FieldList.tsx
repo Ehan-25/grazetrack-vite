@@ -1,5 +1,5 @@
 import { loadFields } from '@/lib/localStore';
-import { getStatus } from '@/lib/status';
+import { getStatus, getStatusDescription } from '@/lib/status';
 import { cap } from '@/lib/utils';
 
 interface Props {
@@ -38,7 +38,13 @@ export default function FieldList({ selectedFieldId, onSelect }: Props) {
                 {f.areaHa.toFixed(1)} ha · {cap(f.type)}
               </span>
             </span>
-            <span className={`pill pill-${s.cls}`}>{s.label}</span>
+            <span
+              className={`pill pill-${s.cls}`}
+              title={`${s.label}: ${getStatusDescription(f)}`}
+              aria-label={`${f.name}: ${s.label}. ${getStatusDescription(f)}`}
+            >
+              {s.label}
+            </span>
           </button>
         );
       })}

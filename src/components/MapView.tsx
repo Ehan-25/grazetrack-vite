@@ -4,13 +4,13 @@ import 'leaflet-draw';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import { loadEvents, loadFields, loadFarmProfile, saveFarmProfile, saveFields, nextColor, onDataChanged } from '@/lib/localStore';
-import { getStatus } from '@/lib/status';
+import { getStatus, getStatusDescription } from '@/lib/status';
 import { calcAreaHa } from '@/lib/geo';
 import type { Field, FieldGeometry, FieldType } from '@/lib/types';
 import { daysBetween, uid } from '@/lib/utils';
 
 export interface MapViewHandle {
-  commitPendingField(details: { name: string; type: FieldType; restTarget: number; maxAUperHa: number | null }): void;
+  commitPendingField(details: { name: string; notes: string; type: FieldType; restTarget: number; maxAUperHa: number | null }): void;
   cancelPendingField(): void;
   undoLastVertex(): void;
   flyToField(id: string): void;
@@ -275,10 +275,14 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         },
       });
       layer.eachLayer((l: any) => {
-        l.bindTooltip(`<strong>${escapeHtml(field.name)}</strong><br>${field.areaHa.toFixed(1)} ha`, {
+        const status = getStatus(field);
+        l.bindTooltip(`<strong>${escapeHtml(field.name)}</strong><br>${field.areaHa.toFixed(1)} ha · ${escapeHtml(status.label)}`, {
           permanent: true,
           direction: 'center',
           className: 'field-label',
+        });
+        l.on('mouseover', () => {
+          l.getElement()?.setAttribute('title', `${status.label}: ${getStatusDescription(field)}`);
         });
         l.on('click', (e: any) => {
           L.DomEvent.stopPropagation(e);
@@ -384,6 +388,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
       const field: Field = {
         id: uid(),
         name: details.name,
+        notes: details.notes,
         type: details.type,
         restTarget: details.restTarget,
         maxAUperHa: details.maxAUperHa,

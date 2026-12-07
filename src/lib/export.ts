@@ -12,11 +12,20 @@ import {
   saveGroups,
   loadMilkRecords,
   saveMilkRecords,
+  loadFarmProfile,
+  saveFarmProfile,
+  loadAppPreferences,
+  saveAppPreferences,
   clearAllData as clearStore,
 } from './localStore';
 import { download, daysBetween } from './utils';
+import type { AnimalGroup, AppPreferences, Field, FarmProfile, GrazingEvent, MilkRecord } from './types';
 
 const DB_VERSION = 5;
+
+function isObjectArray<T extends object>(value: unknown): value is T[] {
+  return Array.isArray(value) && value.every((item) => item !== null && typeof item === 'object' && !Array.isArray(item));
+}
 
 export function exportJSON() {
   download(
@@ -29,6 +38,8 @@ export function exportJSON() {
         events: loadEvents(),
         groups: loadGroups(),
         milkRecords: loadMilkRecords(),
+        farm: loadFarmProfile(),
+        preferences: loadAppPreferences(),
       },
       null,
       2,
@@ -45,6 +56,7 @@ export function exportGeoJSON() {
       properties: {
         id: f.id,
         name: f.name,
+        notes: f.notes ?? '',
         type: f.type,
         area_ha: f.areaHa,
         rest_target_days: f.restTarget,
@@ -61,13 +73,14 @@ export function exportCSV() {
   const fields = loadFields();
   const events = [...loadEvents()].sort((a, b) => a.startDate.localeCompare(b.startDate));
   const rows: (string | number)[][] = [
-    ['Field', 'Herd', 'Start date', 'End date', 'Days', 'Animal type', 'Count', 'Head/ha', 'Notes'],
+    ['Field', 'Field notes', 'Herd', 'Start date', 'End date', 'Days', 'Animal type', 'Count', 'Head/ha', 'Event notes'],
   ];
   events.forEach((e) => {
     const f = fields.find((x) => x.id === e.fieldId);
     const auHa = f ? (e.animalCount / f.areaHa).toFixed(2) : '';
     rows.push([
       f ? f.name : 'Unknown',
+      f?.notes ?? '',
       e.herd || '',
       e.startDate,
       e.endDate,
@@ -110,21 +123,37 @@ export function exportMilkCSV() {
   download('grazingtrack-milk-production.csv', csv, 'text/csv');
 }
 
-export function importJSON(file: File): Promise<{ fieldCount: number; eventCount: number; milkRecordCount: number } | null> {
+export function importJSON(file: File): Promise<{ fieldCount: number; eventCount: number; milkRecordCount: number }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const data = JSON.parse(e.target?.result as string);
-        if (!Array.isArray(data.fields) || !Array.isArray(data.events)) throw new Error('Invalid backup file');
+        const parsed: unknown = JSON.parse(e.target?.result as string);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid backup file');
+        const data = parsed as Record<string, unknown>;
+        if (!isObjectArray<Field>(data.fields) || !isObjectArray<GrazingEvent>(data.events)) throw new Error('Invalid backup file');
+        if (data.groups !== undefined && !isObjectArray<AnimalGroup>(data.groups)) throw new Error('Invalid backup file');
+        if (data.milkRecords !== undefined && !isObjectArray<MilkRecord>(data.milkRecords)) throw new Error('Invalid backup file');
+        if (data.farm !== undefined && data.farm !== null && (typeof data.farm !== 'object' || Array.isArray(data.farm))) {
+          throw new Error('Invalid backup file');
+        }
+        const preferences = data.preferences && typeof data.preferences === 'object' && !Array.isArray(data.preferences)
+          ? data.preferences as AppPreferences
+          : null;
         saveFields(data.fields);
         saveEvents(data.events);
-        if (Array.isArray(data.groups)) saveGroups(data.groups);
-        const milkRecords = Array.isArray(data.milkRecords) ? data.milkRecords : [];
+        saveGroups(data.groups ? data.groups as AnimalGroup[] : []);
+        const milkRecords = data.milkRecords ? data.milkRecords as MilkRecord[] : [];
         saveMilkRecords(milkRecords);
-        resolve({ fieldCount: data.fields.length, eventCount: data.events.length, milkRecordCount: milkRecords.length });
-      } catch {
-        reject(new Error('Invalid backup file.'));
+        if ('farm' in data) saveFarmProfile(data.farm as FarmProfile | null);
+        if (preferences) saveAppPreferences(preferences);
+        const counts = { fieldCount: data.fields.length, eventCount: data.events.length, milkRecordCount: milkRecords.length };
+        window.dispatchEvent(new CustomEvent('gt:dirty'));
+        resolve(counts);
+      } catch (error) {
+        reject(error instanceof Error && error.message !== 'Invalid backup file'
+          ? error
+          : new Error('Invalid backup file.'));
       }
     };
     reader.readAsText(file);

@@ -1,5 +1,5 @@
 import { loadEvents, loadFields } from '@/lib/localStore';
-import { getReadinessPct, getStatus } from '@/lib/status';
+import { getReadinessPct, getStatus, getStatusDescription } from '@/lib/status';
 import { daysSince, todayStr, fmtDate } from '@/lib/utils';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 
@@ -68,7 +68,7 @@ export default function RotationPlanner({ onSelectField }: Props) {
                 <strong>{field.name}</strong>
                 <small>{field.areaHa.toFixed(1)} ha · {activeEvent ? `Grazing since ${fmtDate(activeEvent.startDate)}` : history.length ? `${restDays} days resting` : 'No history'} · target {field.restTarget} days</small>
               </span>
-              <span className={`pill pill-${status.cls}`}>{status.label}</span>
+              <span className={`pill pill-${status.cls}`} title={getStatusDescription(field)}>{status.label}</span>
             </span>
             <span className="rotation-progress"><span style={{ width: `${pct}%` }} /></span>
             <span className="rotation-progress-copy">
