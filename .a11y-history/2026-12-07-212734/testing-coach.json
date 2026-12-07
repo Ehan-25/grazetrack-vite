@@ -1,0 +1,14 @@
+{
+  "skill": "testing-coach",
+  "scope": ["package.json", "src/**/*.{tsx,ts,css}", "vite.config.ts"],
+  "findings": [],
+  "passed": ["Vitest is available through the existing npm test script."],
+  "notes": [
+    "No runtime scan was performed because no URL was provided. Playwright is not installed and no dev server was running.",
+    "Current tests cover library logic, not rendered UI or accessibility behavior. After approval, add React Testing Library for UI flows and Playwright plus axe-core for browser journeys; use realistic localStorage fixtures and mock Supabase rather than production credentials.",
+    "Manual checks: keyboard-only paddock search, selection, draw, split, and boundary edit; verify Leaflet controls, visible focus, and non-drag alternatives. Test nested-dialog focus entry/trap/Escape/return, mobile drawer focus and dismissal, field errors and status announcements, and 44px touch targets. Check light/dark themes, 4.5:1 text and 3:1 control contrast, 200% zoom, and narrow reflow.",
+    "First screen-reader pass: NVDA with Chrome on Windows. Inspect headings and landmarks, then complete a paddock search/selection, boundary operation, nested-dialog flow, and offline-save/reconnect journey. Listen for validation, selection, and sync announcements; repeat key paths with VoiceOver/Safari if available.",
+    "No CI workflow is present. For pull requests, run npm ci, npm test, npm run lint, and npm run build. After browser tooling is approved, run Playwright journeys and axe-core WCAG 2.2 AA scans on routes and interactive states; retain manual checks for keyboard drawing, focus, live regions, and offline behavior.",
+    "No hands-on runtime, viewport, or screen-reader verification was performed; this is a tailored test plan, not a compliance claim."
+  ]
+}
