@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { hasApiSession } from '@/lib/api';
 import { exportJSON, importJSON } from '@/lib/export';
@@ -6,6 +6,9 @@ import { loadAppPreferences, saveAppPreferences } from '@/lib/localStore';
 import type { AppPreferences } from '@/lib/types';
 
 export default function SystemSettings() {
+  useEffect(() => {
+    document.title = 'Workspace & data | GrazeTrack';
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadAppPreferences());
   const [preferencesMessage, setPreferencesMessage] = useState('');
@@ -57,7 +60,8 @@ export default function SystemSettings() {
   }
 
   return (
-    <main className="account-page system-settings-page">
+    <main id="system-main" className="account-page system-settings-page">
+      <a className="skip-link" href="#system-main">Skip to settings content</a>
       <header className="account-page-header">
         <Link to="/" className="account-back-link"><span aria-hidden="true">←</span> Farm workspace</Link>
         <div className="account-title-row">
@@ -81,6 +85,17 @@ export default function SystemSettings() {
             <div><h2>Dashboard layout</h2><p>Choose the information you want to see first. These preferences are saved on this device.</p></div>
           </div>
           <form className="settings-options" onSubmit={savePreferences}>
+            <label className="settings-theme-option">
+              <span><strong>Appearance</strong><small>Use your device setting, or choose light or dark mode.</small></span>
+              <select value={preferences.theme} onChange={(event) => {
+                const theme = event.target.value;
+                if (theme === 'system' || theme === 'light' || theme === 'dark') updatePreference('theme', theme);
+              }}>
+                <option value="system">Use system setting</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
             <label className="settings-option">
               <input type="checkbox" checked={preferences.compactDashboard} onChange={(event) => updatePreference('compactDashboard', event.target.checked)} />
               <span><strong>Compact dashboard</strong><small>Reduce spacing and card padding for a denser overview.</small></span>

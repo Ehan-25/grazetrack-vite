@@ -8,10 +8,12 @@ import '@fontsource/inter/800.css';
 import './index.css';
 import App from './App.tsx';
 import { initSync } from '@/lib/sync';
+import { initializeTheme } from '@/lib/theme';
 
 // No server/client boundary to worry about here — this just runs once
 // on app boot, in the browser, same as the rest of the app.
 initSync();
+initializeTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

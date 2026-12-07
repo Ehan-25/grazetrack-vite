@@ -1,0 +1,274 @@
+{
+  "skill": "markdown-scanner",
+  "scope": [
+    "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"
+  ],
+  "findings": [
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:3",
+      "summary": "Line exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the text at 80 characters without changing its wording.",
+      "evidence": "The agentic-worker instruction is 222 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:5",
+      "summary": "Line exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the text at 80 characters without changing its wording.",
+      "evidence": "The Goal line is 144 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:7",
+      "summary": "Line exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the text at 80 characters without changing its wording.",
+      "evidence": "The Architecture line is 310 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:9",
+      "summary": "Line exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the text at 80 characters without changing its wording.",
+      "evidence": "The Tech Stack line is 92 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:15",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "React/Vite and dependencies constraint is 97 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:16",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Schemas and backup compatibility constraint is 109 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:18",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "maxAUperHa and animal-units constraint is 138 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:19",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Multi-paddock milk constraint is 110 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:20",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Pre-existing worktree edits constraint is 121 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:21",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Machine memory and serial-process constraint is 146 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:26",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "No-paddocks review focus is 113 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:27",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "No-grazing-history review focus is 109 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:28",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Active or future-dated grazing review focus is 114 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:29",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Invalid or zero area review focus is 110 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:30",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Grazing-capture review focus is 222 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:42",
+      "summary": "Inline signature exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the signature across lines without changing its type or meaning.",
+      "evidence": "getNextPaddockRecommendation signature is 115 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:88",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Patterns callback description is 113 characters."
+    },
+    {
+      "rule": "MD013",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:89",
+      "summary": "List item exceeds the 80-character markdownlint limit.",
+      "fix": "Wrap the list item at 80 characters without changing its wording.",
+      "evidence": "Home routing description is 93 characters."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:37",
+      "summary": "Files label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Files label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:42",
+      "summary": "Interfaces label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Interfaces label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:80",
+      "summary": "Files label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Files label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:87",
+      "summary": "Interfaces label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Interfaces label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:121",
+      "summary": "Files label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Files label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:131",
+      "summary": "Interfaces label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Interfaces label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:171",
+      "summary": "Files label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Files label and list."
+    },
+    {
+      "rule": "MD032",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:181",
+      "summary": "Interfaces label is not separated from its list by a blank line.",
+      "fix": "Insert a blank line between the Interfaces label and list."
+    }
+  ],
+  "passed": [
+    "Domain 1: Descriptive links",
+    "Domain 2: Image alt text",
+    "Domain 3: Heading hierarchy",
+    "Domain 4: Table accessibility",
+    "Domain 5: Emoji (remove mode)",
+    "Domain 6: Mermaid and ASCII diagrams",
+    "Domain 7: Em-dash and en-dash normalization",
+    "Domain 8: Anchor link validation",
+    "Domain 9: Plain language and list structure (except reported markdownlint findings)"
+  ],
+  "notes": [
+    "The file has 211 lines. The markdown scan tool returned no WCAG or other accessibility-domain findings; markdownlint-cli2 reported the 26 minor style findings above."
+  ]
+}

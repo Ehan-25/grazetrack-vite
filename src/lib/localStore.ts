@@ -159,6 +159,7 @@ export function loadAppPreferences(): AppPreferences {
     if (!raw) return DEFAULT_APP_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<AppPreferences>;
     return {
+      theme: parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
       compactDashboard: typeof parsed.compactDashboard === 'boolean' ? parsed.compactDashboard : DEFAULT_APP_PREFERENCES.compactDashboard,
       showWeather: typeof parsed.showWeather === 'boolean' ? parsed.showWeather : DEFAULT_APP_PREFERENCES.showWeather,
       showRecentEvents: typeof parsed.showRecentEvents === 'boolean' ? parsed.showRecentEvents : DEFAULT_APP_PREFERENCES.showRecentEvents,
@@ -174,6 +175,7 @@ export function saveAppPreferences(preferences: AppPreferences) {
   try {
     localStorage.setItem(getScopedStorageKey(KEYS.preferences), JSON.stringify(preferences));
     window.dispatchEvent(new CustomEvent('gt:data-changed'));
+    window.dispatchEvent(new CustomEvent('gt:preferences-changed'));
   } catch (error) {
     if (error instanceof DOMException && error.name === 'QuotaExceededError') {
       alert('Storage full! Export a backup first.');

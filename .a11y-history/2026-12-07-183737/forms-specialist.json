@@ -1,0 +1,11 @@
+{
+  "skill": "forms-specialist",
+  "scope": ["src/components/modals/GrazingModal.tsx", "src/components/modals/GroupModal.tsx", "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"],
+  "findings": [
+    {"rule":"FORM-ERROR-001","wcag":"3.3.1 A","severity":"moderate","location":"src/components/modals/GrazingModal.tsx:66-82,211; src/components/modals/GroupModal.tsx:22-38,104","summary":"Save errors are not associated with invalid controls.","fix":"Give field errors IDs, connect them with aria-describedby, set aria-invalid, and focus the first invalid field after failed save.","evidence":"Both modals render a shared role=alert without field associations."},
+    {"rule":"FORM-CHOICE-001","wcag":"4.1.2 A","severity":"moderate","location":"src/components/modals/GrazingModal.tsx:140-165","summary":"Group/manual choice is visually selected but has no programmatic selected state.","fix":"Use native radios in a fieldset and legend; require a choice when multiple groups exist.","evidence":"Selection changes only a CSS class on buttons."},
+    {"rule":"FORM-REQUIRED-001","wcag":"3.3.2 A","severity":"moderate","location":"src/components/modals/GrazingModal.tsx:187,200,204; src/components/modals/GroupModal.tsx:74-80,97","summary":"Inputs required by save validation are not marked required or visibly identified.","fix":"Set required on animal count/date and group name/count controls, including group choice when needed.","evidence":"Validation is in handlers but required attributes are absent."},
+    {"rule":"FORM-SELECT-002","wcag":"3.3.2 A","severity":"minor","location":"src/components/modals/GrazingModal.tsx:45-50,175-183","summary":"Manual mode clears animal type but provides no blank prompt.","fix":"Add a required empty prompt such as “Choose animal type.”","evidence":"The select has only animal-type options."},
+    {"rule":"FORM-LABEL-001","wcag":"3.3.2 A","severity":"minor","location":"src/components/modals/GrazingModal.tsx:186; src/components/modals/GroupModal.tsx:96","summary":"The “Number” label does not say what is counted.","fix":"Use “Number of animals” in both modals.","evidence":"Both count fields use the generic label."}
+  ]
+}

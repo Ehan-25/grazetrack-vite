@@ -1,0 +1,22 @@
+{
+  "skill": "markdown-scanner",
+  "scope": [
+    "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"
+  ],
+  "findings": [],
+  "passed": [
+    "Markdownlint: 0 violations",
+    "Domain 1: Descriptive Links",
+    "Domain 2: Image Alt Text",
+    "Domain 3: Heading Hierarchy",
+    "Domain 4: Table Accessibility",
+    "Domain 5: Emoji",
+    "Domain 6: Mermaid and ASCII Diagrams",
+    "Domain 7: Em-Dash Normalization",
+    "Domain 8: Anchor Links",
+    "Domain 9: Plain Language and List Structure"
+  ],
+  "notes": [
+    "No emoji, images, tables, diagrams, ambiguous links, or anchor links were found."
+  ]
+}

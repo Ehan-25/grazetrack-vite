@@ -32,7 +32,7 @@ export function getStatus(field: Field): FieldStatus {
   if (rest < 0) return { label: 'Planned', cls: 'resting' };
 
   const target = getEffectiveRestTarget(field);
-  if (rest >= target) return { label: 'Ready', cls: 'ready' };
+  if (rest >= target) return { label: 'Rest target met', cls: 'ready' };
   return { label: `Resting · ${Math.max(0, target - rest)} days to go`, cls: 'resting' };
 }
 

@@ -19,7 +19,7 @@ export interface Field {
   notes?: string;
   type: FieldType;
   restTarget: number; // days
-  maxAUperHa: number | null;
+  maxAUperHa: number | null; // Legacy-compatible stocking limit in AU/ha, not a head count.
   geometry: FieldGeometry;
   areaHa: number;
   color: string;
@@ -78,6 +78,7 @@ export interface FarmProfile {
 }
 
 export interface AppPreferences {
+  theme: 'system' | 'light' | 'dark';
   compactDashboard: boolean;
   showWeather: boolean;
   showRecentEvents: boolean;
@@ -85,6 +86,7 @@ export interface AppPreferences {
 }
 
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
+  theme: 'system',
   compactDashboard: true,
   showWeather: true,
   showRecentEvents: false,

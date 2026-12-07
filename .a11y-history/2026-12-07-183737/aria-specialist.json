@@ -1,0 +1,10 @@
+{
+  "skill": "aria-specialist",
+  "scope": ["src/components/TabBar.tsx", "src/components/Sidebar.tsx", "src/pages/Home.tsx", "src/pages/Dashboard.tsx", "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"],
+  "findings": [
+    {"rule":"NAV-001","wcag":"1.3.1 A","severity":"moderate","confidence":"medium","location":"docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:118-129","summary":"State-switched workspace destinations lack a chosen navigation-link or tab pattern.","fix":"Use Router links with aria-current for URL destinations, or implement a complete tablist with selection and keyboard behavior.","evidence":"Current TabBar uses role=group and aria-current on buttons."},
+    {"rule":"ARIA-STATE-001","wcag":"4.1.2 A","severity":"moderate","location":"src/components/TabBar.tsx:73; src/pages/Home.tsx:82,405-410; src/components/Sidebar.tsx:77,87-89","summary":"The mobile farm-menu toggle lacks expanded state and a controlled sidebar relationship.","fix":"Pass mobileMenuOpen, set aria-expanded, aria-controls with a stable sidebar ID, and an accurate open/close name.","evidence":"The toggle has a static accessible name and no state attributes."},
+    {"rule":"FOCUS-ROUTE-001","wcag":"2.4.3 A","severity":"moderate","location":"src/pages/Home.tsx:326-329; docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:168-185","summary":"Selecting a paddock unmounts the source view without moving focus to the destination.","fix":"After navigation, focus a programmatically focusable Paddocks or selected-detail heading.","evidence":"Current selection changes activeTab and selects after a timeout."},
+    {"rule":"LIVE-STATUS-001","wcag":"4.1.3 AA","severity":"moderate","confidence":"medium","location":"docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:171-180","summary":"Recommendation states may change silently for screen-reader users.","fix":"Keep a concise status region mounted before changes and update it only for meaningful recommendation changes, including empty states.","evidence":"The plan specifies dynamic states but no announcement mechanism."}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "skill": "markdown-scanner",
+  "scope": [
+    "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"
+  ],
+  "findings": [
+    {
+      "rule": "PLAIN-009",
+      "wcag": "3.1.5 AAA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:138",
+      "summary": "The abbreviation “KPI” is not explained on first use.",
+      "fix": "Write “key performance indicator (KPI)” on first use, or replace it with a plain term such as “metric tiles.”",
+      "evidence": "Replace the six equal-weight KPI tiles"
+    }
+  ],
+  "passed": [
+    "Domain 1: Descriptive links",
+    "Domain 2: Image alt text",
+    "Domain 3: Heading hierarchy",
+    "Domain 4: Table accessibility",
+    "Domain 5: Emoji (remove-all preference; none found)",
+    "Domain 6: Mermaid and ASCII diagrams",
+    "Domain 7: Em-dash and en-dash normalization",
+    "Domain 8: Anchor links"
+  ],
+  "notes": [
+    "Domain 9 checks found no paragraphs over 150 words, sentences over 40 words, or instructional passive voice; the unexplained abbreviation is reported above.",
+    "Markdownlint reported 18 MD013 line-length and 8 MD032 blank-line style violations; these rules are not mapped to accessibility domains in the scanner instructions."
+  ]
+}

@@ -489,7 +489,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
       if (!Number.isFinite(areaHa) || areaHa < 0.01) {
         fieldLayerGroupRef.current?.removeLayer(layer);
         pendingLayerRef.current = null;
-        onStatus('Field was not saved: its boundary must cover at least 0.01 ha.');
+        onStatus('Paddock was not saved: its boundary must cover at least 0.01 ha.');
         return;
       }
       const field: Field = {
@@ -505,7 +505,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         createdAt: new Date().toISOString(),
       };
       saveFields([...loadFields(), field]);
-      onStatus(`Saved "${field.name}" — ${field.areaHa.toFixed(2)} ha`);
+      onStatus(`Paddock "${field.name}" saved — ${field.areaHa.toFixed(2)} ha`);
     },
 
     cancelPendingField() {
@@ -571,7 +571,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
     },
   }));
 
-  return <div ref={containerRef} id="map" aria-label="Farm field map" />;
+  return <div ref={containerRef} id="map" role="region" aria-label="Farm paddock map" />;
 });
 
 export default MapView;

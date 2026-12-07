@@ -1,15 +1,19 @@
+import { useEffect, useState } from 'react';
 import FieldList from './FieldList';
 import FieldDetail from './FieldDetail';
 import Icon from './Icon';
 import SyncStatusBadge from './SyncStatusBadge';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { getStorageUsage } from '@/lib/localStore';
+import type { Tab } from './TabBar';
 
 interface Props {
   hidden: boolean;
   mobileOpen: boolean;
   onCollapse: () => void;
   onMobileClose: () => void;
+  activeTab: Tab;
+  paddockMode: 'map' | 'list';
   tool: 'select' | 'draw' | 'split';
   onSetTool: (t: 'select' | 'draw' | 'split') => void;
   vertexCount: number;
@@ -26,7 +30,6 @@ interface Props {
   onOpenExport: () => void;
   onOpenAbout: () => void;
   onOpenGroups: () => void;
-  onShowDashboard: () => void;
   onLogGrazing: () => void;
   ndviEnabled: boolean;
   ndviStartDate: string;
@@ -52,6 +55,9 @@ interface Props {
 export default function Sidebar(props: Props) {
   useGtRefresh();
 
+  const [mobileViewport, setMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches,
+  );
   const storage = getStorageUsage();
   const storagePct = Math.min(100, storage.pct);
   const storageKB = (storage.used / 1024).toFixed(0);
@@ -62,8 +68,22 @@ export default function Sidebar(props: Props) {
   const latestNdviDate = props.ndviDates[props.ndviDates.length - 1] ?? '';
   const ndviBuffering = props.ndviFrameLoading || props.ndviBufferReady < props.ndviBufferTotal;
 
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 900px)');
+    const updateViewport = () => setMobileViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
   return (
-    <aside className={`sidebar${props.hidden ? ' sb-hidden' : ''}${props.mobileOpen ? ' mobile-open' : ''}`}>
+    <aside
+      id="farm-sidebar"
+      className={`sidebar${props.hidden ? ' sb-hidden' : ''}${props.mobileOpen ? ' mobile-open' : ''}`}
+      aria-label="Farm tools"
+      aria-hidden={mobileViewport && !props.mobileOpen ? true : undefined}
+      inert={mobileViewport && !props.mobileOpen}
+    >
       <div className="sb-header">
         <div className="sb-brand">
           <span className="sb-leaf" aria-hidden="true">G</span>
@@ -74,32 +94,45 @@ export default function Sidebar(props: Props) {
         </div>
         <div className="sb-header-actions">
           <button className="sb-mobile-close" onClick={props.onMobileClose} aria-label="Close farm menu" title="Close farm menu">×</button>
-          <button className="sb-collapse-btn" onClick={props.onCollapse} title="Collapse sidebar">
+          <button type="button" className="sb-collapse-btn" onClick={props.onCollapse} aria-label={props.hidden ? 'Expand sidebar' : 'Collapse sidebar'} title={props.hidden ? 'Expand sidebar' : 'Collapse sidebar'}>
             ◀
           </button>
         </div>
       </div>
 
-      <details className="sb-tools">
-        <summary className="sb-label">Drawing tools</summary>
+      {props.activeTab === 'paddocks' && props.paddockMode === 'map' && <details className="sb-tools">
+        <summary className="sb-label">Map tools &amp; layers</summary>
+        <div className="sb-map-actions">
+          <button type="button" className="sb-add-field" onClick={() => props.onSetTool('draw')}>
+            <span aria-hidden="true">+</span> Draw a paddock
+          </button>
+          <button type="button" className="btn-grazing" onClick={props.onLogGrazing}>Log grazing</button>
+          <button type="button" className="sb-split-action" onClick={() => props.onSetTool('split')}>Split into paddocks</button>
+        </div>
         <div className="tool-grid">
           <button
             className={`tcrd${props.tool === 'select' ? ' active' : ''}`}
+            type="button"
+            aria-pressed={props.tool === 'select'}
             onClick={() => props.onSetTool('select')}
           >
             Select
           </button>
           <button
             className={`tcrd${props.tool === 'draw' ? ' active' : ''}`}
+            type="button"
+            aria-pressed={props.tool === 'draw'}
             onClick={() => props.onSetTool('draw')}
           >
             Draw boundary
           </button>
           <button
             className={`tcrd${props.tool === 'split' ? ' active' : ''}`}
+            type="button"
+            aria-pressed={props.tool === 'split'}
             onClick={() => props.onSetTool('split')}
           >
-            Split field
+            Split paddock
           </button>
         </div>
         {props.tool !== 'select' && (
@@ -114,10 +147,7 @@ export default function Sidebar(props: Props) {
             </button>
           </>
         )}
-        <button className="btn-grazing" onClick={props.onLogGrazing}>
-          Log grazing event
-        </button>
-        <button className={`ndvi-toggle-btn${props.ndviEnabled ? ' active' : ''}`} onClick={props.onToggleNdvi}>
+        <button type="button" className={`ndvi-toggle-btn${props.ndviEnabled ? ' active' : ''}`} aria-pressed={props.ndviEnabled} onClick={props.onToggleNdvi}>
           Vegetation index (NDVI)
         </button>
         {props.ndviEnabled && (
@@ -147,7 +177,7 @@ export default function Sidebar(props: Props) {
               >
                 {props.ndviPlaying ? 'Pause' : 'Play'}
               </button>
-              <span className="ndvi-frame-date" role="status">
+              <span className="ndvi-frame-date" aria-live="off">
                 {ndviBuffering && !props.ndviDatesLoading && !props.ndviDatesError && (
                   <span className="ndvi-buffer-spinner" aria-hidden="true" />
                 )}
@@ -193,7 +223,7 @@ export default function Sidebar(props: Props) {
             </label>
           </div>
         )}
-        <button className={`pressure-toggle-btn${props.pressureEnabled ? ' active' : ''}`} onClick={props.onTogglePressure}>
+        <button type="button" className={`pressure-toggle-btn${props.pressureEnabled ? ' active' : ''}`} aria-pressed={props.pressureEnabled} onClick={props.onTogglePressure}>
           Historical grazing pressure
         </button>
         {props.pressureEnabled && (
@@ -202,18 +232,18 @@ export default function Sidebar(props: Props) {
           </div>
         )}
         <p className="tool-hint">{props.toolHint}</p>
-      </details>
+      </details>}
 
-      <details className="sb-fields" open>
-        <summary className="sb-label">
-          Fields
-        </summary>
-        <FieldList selectedFieldId={props.selectedFieldId} onSelect={props.onSelectField} />
-      </details>
+      {!(props.activeTab === 'paddocks' && props.paddockMode === 'list') && (
+        <details className="sb-fields">
+          <summary className="sb-label">Paddocks</summary>
+          <FieldList selectedFieldId={props.selectedFieldId} onSelect={props.onSelectField} />
+        </details>
+      )}
 
-      {props.selectedFieldId && (
+      {props.selectedFieldId && !(props.activeTab === 'paddocks' && props.paddockMode === 'list') && (
         <details className="sb-detail" open>
-          <summary className="sb-label">Selected field</summary>
+          <summary className="sb-label">Selected paddock</summary>
           <FieldDetail
             fieldId={props.selectedFieldId}
             onEdit={props.onEditField}
@@ -225,33 +255,33 @@ export default function Sidebar(props: Props) {
         </details>
       )}
 
-      <div className="sb-account">
-        <SyncStatusBadge />
-      </div>
-
-      <div className="sb-storage">
-        <div className="stor-track">
-          <div className="stor-fill" style={{ width: `${storagePct}%` }} />
+      <details className="sb-farm-section">
+        <summary className="sb-label">Farm &amp; data</summary>
+        <div className="sb-account">
+          <SyncStatusBadge />
         </div>
-        <div className="stor-lbl">
-          Storage: {storageKB} KB / {maxKB} KB
-        </div>
-      </div>
 
-      <div className="sb-footer">
-        <button className="sb-ftn" onClick={props.onShowDashboard}>
-          <Icon name="dashboard" /><span>Dashboard</span>
-        </button>
-        <button className="sb-ftn" onClick={props.onOpenExport}>
-          <Icon name="download" /><span>Export</span>
-        </button>
-        <button className="sb-ftn" onClick={props.onOpenGroups}>
-          <Icon name="groups" /><span>Groups</span>
-        </button>
-        <button className="sb-ftn" onClick={props.onOpenAbout}>
-          <Icon name="info" /><span>About</span>
-        </button>
-      </div>
+        <div className="sb-storage">
+          <div className="stor-track">
+            <div className="stor-fill" style={{ width: `${storagePct}%` }} />
+          </div>
+          <div className="stor-lbl">
+            Storage: {storageKB} KB / {maxKB} KB
+          </div>
+        </div>
+
+        <div className="sb-footer">
+          <button className="sb-ftn" onClick={props.onOpenExport}>
+            <Icon name="download" /><span>Export</span>
+          </button>
+          <button className="sb-ftn" onClick={props.onOpenGroups}>
+            <Icon name="groups" /><span>Groups</span>
+          </button>
+          <button className="sb-ftn" onClick={props.onOpenAbout}>
+            <Icon name="info" /><span>About</span>
+          </button>
+        </div>
+      </details>
     </aside>
   );
 }

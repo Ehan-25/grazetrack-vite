@@ -8,6 +8,9 @@ import { FARM_TYPE_OPTIONS, isFarmType, type FarmProfile, type FarmType } from '
 
 export default function Account() {
   const navigate = useNavigate();
+  useEffect(() => {
+    document.title = 'Your account | GrazeTrack';
+  }, []);
   const [farm, setFarm] = useState<FarmProfile | null>(() => loadFarmProfile());
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +103,8 @@ export default function Account() {
   }
 
   return (
-    <main className="account-page account-profile-page">
+    <main id="account-main" className="account-page account-profile-page">
+      <a className="skip-link" href="#account-main">Skip to account content</a>
       <header className="account-page-header">
         <Link to="/" className="account-back-link"><span aria-hidden="true">←</span> Farm workspace</Link>
         <div className="account-title-row">
@@ -120,7 +124,17 @@ export default function Account() {
       <div className="account-grid">
         <section className="card account-profile-card">
           <div className="account-section-heading">
-            <span className="account-avatar" aria-hidden="true">{account?.email.slice(0, 1).toUpperCase() ?? 'G'}</span>
+            <span className="account-avatar" aria-hidden="true">
+              {account?.avatarUrl && (
+                <img
+                  src={account.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={(event) => { event.currentTarget.hidden = true; }}
+                />
+              )}
+              <span>{account?.email.slice(0, 1).toUpperCase() ?? 'G'}</span>
+            </span>
             <div><h2>Profile</h2><p>Account details used for farm sync.</p></div>
           </div>
           {loading ? <p className="account-muted" aria-live="polite">Loading account details…</p> : (

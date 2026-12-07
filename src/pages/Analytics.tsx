@@ -26,7 +26,7 @@ export default function Analytics({ onSelectField }: Props) {
   const totalHa = fields.reduce((sum, field) => sum + field.areaHa, 0);
   const activeEvents = events.filter((event) => event.startDate <= today && event.endDate >= today);
   const activeAnimals = activeEvents.reduce((sum, event) => sum + event.animalCount, 0);
-  const readyCount = statuses.filter((status) => status.cls === 'ready' || status.cls === 'none').length;
+  const restTargetMetCount = statuses.filter((status) => status.cls === 'ready').length;
   const compliance = fields.length ? Math.round(fields.reduce((sum, field) => sum + getReadinessPct(field), 0) / fields.length) : 0;
   const months = Array.from({ length: 6 }, (_, index) => {
     const date = new Date();
@@ -55,7 +55,7 @@ export default function Analytics({ onSelectField }: Props) {
     <div className="sv analytics-view">
       <header className="analytics-header">
         <div className="analytics-eyebrow">FARM PERFORMANCE</div>
-        <h1>Farm analytics</h1>
+        <h2>Farm analytics</h2>
         <p>Grazing activity, recovery progress, and paddock use at a glance.</p>
       </header>
 
@@ -69,15 +69,19 @@ export default function Analytics({ onSelectField }: Props) {
           <div className="kpi-row analytics-kpis">
             <div className="kpi"><div className="kpi-lbl">Total fields</div><div className="kpi-val">{fields.length}</div><div className="kpi-sub">{totalHa.toFixed(1)} ha total</div></div>
             <div className="kpi"><div className="kpi-lbl">Grazing now</div><div className="kpi-val">{activeEvents.length}</div><div className="kpi-sub">{activeAnimals} animals active</div></div>
-            <div className="kpi"><div className="kpi-lbl">Ready to graze</div><div className="kpi-val">{readyCount}</div><div className="kpi-sub">fields at rest target</div></div>
+            <div className="kpi"><div className="kpi-lbl">Rest target met</div><div className="kpi-val">{restTargetMetCount}</div><div className="kpi-sub">fields have met their rest target</div></div>
             <div className="kpi"><div className="kpi-lbl">Rest progress</div><div className="kpi-val">{compliance}%</div><div className="kpi-sub">average across fields</div></div>
           </div>
 
           <div className="analytics-grid">
             <section className="card analytics-card">
-              <h2 className="card-title">Grazing activity</h2>
+              <h3 className="card-title">Grazing activity</h3>
               <p className="analytics-subtitle">Events started in the last six months</p>
-              <div className="activity-chart" role="img" aria-label="Grazing events by month">
+              <div
+                className="activity-chart"
+                role="img"
+                aria-label={`Grazing events by month: ${months.map(({ label, count }) => `${label}: ${count} ${count === 1 ? 'event' : 'events'}`).join('; ')}`}
+              >
                 {months.map((month) => (
                   <div className="activity-column" key={month.key}>
                     <span>{month.count}</span>
@@ -89,7 +93,7 @@ export default function Analytics({ onSelectField }: Props) {
             </section>
 
             <section className="card analytics-card">
-              <h2 className="card-title">Rest compliance</h2>
+              <h3 className="card-title">Rest compliance</h3>
               <p className="analytics-subtitle">Recovery toward each field's target</p>
               <div className="compliance-list">
                 {performance.slice().sort((a, b) => getReadinessPct(a.field) - getReadinessPct(b.field)).slice(0, 8).map(({ field }) => {
@@ -98,7 +102,10 @@ export default function Analytics({ onSelectField }: Props) {
                   return (
                     <button className="compliance-row" key={field.id} onClick={() => onSelectField(field.id)}>
                       <span className={`compliance-dot ${status.cls}`} />
-                      <span>{field.name}</span>
+                      <span className="compliance-name">
+                        {field.name}
+                        <small className="compliance-status">{status.cls === 'ready' ? 'Rest target met' : status.label}</small>
+                      </span>
                       <span className="compliance-track"><i style={{ width: `${pct}%` }} /></span>
                       <strong>{pct}%</strong>
                     </button>
@@ -109,7 +116,7 @@ export default function Analytics({ onSelectField }: Props) {
           </div>
 
             <section className="card analytics-card analytics-performance">
-            <h2 className="card-title">Field performance</h2>
+            <h3 className="card-title">Field performance</h3>
             <div className="table-scroll">
               <table className="htbl">
                 <thead><tr><th>Field</th><th>Status</th><th>Events</th><th>Grazing days</th><th>Last grazed</th><th>Avg head/ha</th><th>12-mo utilization</th></tr></thead>
@@ -132,12 +139,12 @@ export default function Analytics({ onSelectField }: Props) {
           </section>
 
           {groups.length > 0 && <section className="card analytics-card groups-summary">
-            <h2 className="card-title">Animal groups</h2>
+            <h3 className="card-title">Animal groups</h3>
             <div className="group-summary-list">{groups.map((group) => <div key={group.id}><span>{group.name}</span><strong>{group.count} {group.type}</strong></div>)}</div>
           </section>}
 
           {milkRecords.length > 0 && <section className="card analytics-card analytics-milk-summary">
-            <h2 className="card-title">Milk yield by camp</h2>
+            <h3 className="card-title">Milk yield by camp</h3>
             <p className="analytics-subtitle">Weighted average litres per animal per recorded day.</p>
             <div className="milk-camp-list">
               {milkByCamp.map((summary) => (

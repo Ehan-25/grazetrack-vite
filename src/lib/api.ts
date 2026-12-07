@@ -24,7 +24,7 @@ export type FarmDataInput = {
   expected_updated_at: string | null;
 };
 
-export type AccountInfo = { id: string; email: string; date_joined: string };
+export type AccountInfo = { id: string; email: string; date_joined: string; avatarUrl: string | null };
 export type OAuthProvider = 'google' | 'apple' | 'azure';
 export type OAuthProviderStatus = Record<OAuthProvider, boolean>;
 let authSubscription: { unsubscribe: () => void } | null = null;
@@ -138,13 +138,25 @@ export async function confirmPasswordReset(password: string, confirmPassword: st
   return { detail: 'Your password has been updated.' };
 }
 
+function getHttpsAvatarUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getCurrentAccount(): Promise<AccountInfo> {
   const { data, error } = await getSupabaseClient().auth.getUser();
   if (error) throw error;
+  const metadata = data.user.user_metadata;
   return {
     id: data.user.id,
     email: data.user.email ?? '',
     date_joined: data.user.created_at,
+    avatarUrl: getHttpsAvatarUrl(metadata.avatar_url ?? metadata.picture),
   };
 }
 

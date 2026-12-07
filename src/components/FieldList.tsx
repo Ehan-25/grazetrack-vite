@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { loadFields } from '@/lib/localStore';
 import { getStatus, getStatusDescription } from '@/lib/status';
 import { cap } from '@/lib/utils';
@@ -9,11 +10,16 @@ interface Props {
 
 export default function FieldList({ selectedFieldId, onSelect }: Props) {
   const fields = loadFields();
+  const [query, setQuery] = useState('');
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const visibleFields = normalizedQuery
+    ? fields.filter((field) => field.name.toLocaleLowerCase().includes(normalizedQuery))
+    : fields;
 
   if (!fields.length) {
     return (
       <div className="empty-state">
-        <p className="empty-msg">No fields yet</p>
+        <p className="empty-msg">No paddocks yet</p>
         <p className="empty-sub">Use Draw to add a paddock</p>
       </div>
     );
@@ -21,7 +27,11 @@ export default function FieldList({ selectedFieldId, onSelect }: Props) {
 
   return (
     <div>
-      {fields.map((f) => {
+      <label className="field-search">
+        <span className="sr-only">Search paddocks</span>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search paddocks" />
+      </label>
+      {visibleFields.length ? visibleFields.map((f) => {
         const s = getStatus(f);
         return (
           <button
@@ -47,7 +57,7 @@ export default function FieldList({ selectedFieldId, onSelect }: Props) {
             </span>
           </button>
         );
-      })}
+      }) : <p className="field-search-empty">No paddocks match “{query}”.</p>}
     </div>
   );
 }

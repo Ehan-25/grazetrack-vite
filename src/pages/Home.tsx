@@ -1,13 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
-import Icon from '@/components/Icon';
 import type { MapViewHandle } from '@/components/MapView';
 import TabBar, { type Tab } from '@/components/TabBar';
 import StatusBar from '@/components/StatusBar';
 import FieldDetail from '@/components/FieldDetail';
+import FieldList from '@/components/FieldList';
 import Dashboard from './Dashboard';
 import MilkProduction from './MilkProduction';
 import RotationPlanner from './RotationPlanner';
+import Patterns from './Patterns';
 import NameFieldModal from '@/components/modals/NameFieldModal';
 import EditFieldModal from '@/components/modals/EditFieldModal';
 import GrazingModal from '@/components/modals/GrazingModal';
@@ -22,6 +24,7 @@ import { uid } from '@/lib/utils';
 import { isMilkProductionEnabled } from '@/lib/farmFeatures';
 import { fetchNdviAvailableDates, firstNdviDateOnOrAfter, getNdviBufferDates } from '@/lib/ndviTimeline';
 import type { FieldGeometry, FieldType } from '@/lib/types';
+import type { Dispatch, SetStateAction } from 'react';
 
 const NDVI_FRAME_INTERVAL_MS = 650;
 
@@ -32,11 +35,41 @@ function initialNdviDate() {
 }
 
 const DEFAULT_HINT = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-  ? 'Tap a field on the map to select it'
-  : 'Click a field on the map to select it';
+  ? 'Tap a paddock on the map to select it'
+  : 'Click a paddock on the map to select it';
 const MapView = lazy(() => import('@/components/MapView'));
-const Reports = lazy(() => import('./Reports'));
-const Analytics = lazy(() => import('./Analytics'));
+
+function MapLoadingFallback({ setLongOperationMessage }: { setLongOperationMessage: Dispatch<SetStateAction<string>> }) {
+  useEffect(() => {
+    let announced = false;
+    const message = 'Map is taking longer than usual to load.';
+    const timer = window.setTimeout(() => {
+      announced = true;
+      setLongOperationMessage(message);
+    }, 2000);
+    return () => {
+      window.clearTimeout(timer);
+      if (announced) setLongOperationMessage((current) => current === message ? '' : current);
+    };
+  }, [setLongOperationMessage]);
+
+  return <div className="map-loading" aria-live="off">Loading map…</div>;
+}
+const VIEW_LABELS: Record<Tab, string> = {
+  today: 'Today',
+  paddocks: 'Paddocks',
+  plan: 'Plan',
+  milk: 'Milk',
+  patterns: 'Patterns',
+};
+
+function getWorkspaceTab(requestedView: string | null, showMilk: boolean): Tab {
+  if (requestedView === 'today' || requestedView === 'paddocks' || requestedView === 'plan' || requestedView === 'patterns') {
+    return requestedView;
+  }
+  if (requestedView === 'milk' && showMilk) return 'milk';
+  return 'today';
+}
 
 interface NameDetails {
   name: string;
@@ -72,15 +105,25 @@ type ModalState =
 
 export default function Home() {
   const mapRef = useRef<MapViewHandle>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const showMilk = isMilkProductionEnabled(loadFarmProfile());
+  const requestedView = searchParams.get('view');
+  const activeTab = getWorkspaceTab(requestedView, showMilk);
+  const patternSection = searchParams.get('section') === 'reports' ? 'Reports' : 'Analytics';
 
   const [tool, setToolState] = useState<'select' | 'draw' | 'split'>('select');
+  const [paddockMode, setPaddockMode] = useState<'map' | 'list'>('map');
   const [vertexCount, setVertexCount] = useState(0);
   const [statusText, setStatusText] = useState(DEFAULT_HINT);
   const [selectedFieldId, setSelectedFieldIdState] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('map');
+  const [politeMessage, setPoliteMessage] = useState('');
+  const [longOperationMessage, setLongOperationMessage] = useState('');
+  const [focusSelectionRevision, setFocusSelectionRevision] = useState(0);
+  const previousView = useRef(activeTab);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileQuickActionsOpen, setMobileQuickActionsOpen] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
   const [splitBoundary, setSplitBoundary] = useState<FieldGeometry | null>(null);
   const [splitCount, setSplitCount] = useState(4);
@@ -163,8 +206,53 @@ export default function Home() {
   }, [ndviDate, ndviDates, ndviDatesError, ndviDatesLoading, ndviFrameLoading, ndviBufferProgress, ndviPlaying, ndviStartDate]);
 
   useEffect(() => {
-    if (activeTab === 'map') mapRef.current?.invalidateSize();
+    if (!ndviEnabled || ndviPlaying || (!ndviDatesLoading && !ndviFrameLoading)) return;
+    let announced = false;
+    const message = 'Vegetation data is taking longer than usual to load.';
+    const timer = window.setTimeout(() => {
+      announced = true;
+      setLongOperationMessage(message);
+    }, 2000);
+    return () => {
+      window.clearTimeout(timer);
+      if (announced) setLongOperationMessage((current) => current === message ? '' : current);
+    };
+  }, [ndviDatesLoading, ndviEnabled, ndviFrameLoading, ndviPlaying]);
+
+  useEffect(() => {
+    if (activeTab === 'paddocks') mapRef.current?.invalidateSize();
+  }, [activeTab, paddockMode]);
+
+  useEffect(() => {
+    if (requestedView === activeTab) return;
+    setSearchParams({ view: activeTab }, { replace: true });
+  }, [activeTab, requestedView, setSearchParams]);
+
+  useEffect(() => {
+    document.title = activeTab === 'patterns'
+      ? `Patterns · ${patternSection} | GrazeTrack`
+      : `${VIEW_LABELS[activeTab]} | GrazeTrack`;
+  }, [activeTab, patternSection]);
+
+  useEffect(() => {
+    if (previousView.current === activeTab) return;
+    previousView.current = activeTab;
+    const heading = mainRef.current?.querySelector<HTMLElement>('.tab-panel.active h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'paddocks' || !selectedFieldId || focusSelectionRevision === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (paddockMode === 'map') mapRef.current?.flyToField(selectedFieldId);
+      const heading = Array.from(document.querySelectorAll<HTMLElement>('.selected-paddock-heading'))
+        .find((element) => element.getClientRects().length > 0);
+      heading?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeTab, focusSelectionRevision, paddockMode, selectedFieldId]);
 
   function changeNdviStartDate(requestedDate: string) {
     if (!requestedDate) return;
@@ -199,13 +287,23 @@ export default function Home() {
     setNdviPlaying(true);
   }
 
-  function selectField(id: string) {
+  function showPaddock(id: string) {
+    setSearchParams({ view: 'paddocks' });
     setSelectedFieldIdState(id);
-    mapRef.current?.flyToField(id);
+    const paddockName = loadFields().find((field) => field.id === id)?.name ?? 'Paddock';
+    setPoliteMessage(`Selected paddock ${paddockName}.`);
+    setFocusSelectionRevision((revision) => revision + 1);
+    if (activeTab === 'paddocks' && paddockMode === 'map') mapRef.current?.flyToField(id);
   }
 
   function deselect() {
     setSelectedFieldIdState(null);
+  }
+
+  function updateMapStatus(message: string) {
+    setStatusText(message);
+    if (/^(Drawing|Click to place|Auto-split: trace)/.test(message)) return;
+    setPoliteMessage(message);
   }
 
   function setTool(t: 'select' | 'draw' | 'split') {
@@ -253,7 +351,7 @@ export default function Home() {
     setCampSettings(makeCampSettings(defaults, [], loadFields().length + 1));
     setSplitBoundary(geometry);
     setToolState('select');
-    setStatusText('Preview the paddock layout, then create it when the sizes look right.');
+    updateMapStatus('Preview the paddock layout, then create it when the sizes look right.');
   }
 
   function changeSplitCount(nextCount: number) {
@@ -283,7 +381,7 @@ export default function Home() {
     saveFields([...currentFields, ...created]);
     mapRef.current?.cancelPendingField();
     setSplitBoundary(null);
-    setStatusText(`${created.length} paddocks created`);
+    updateMapStatus(`${created.length} paddocks created`);
   }
 
   function updateCampArea(index: number, requestedArea: number) {
@@ -314,46 +412,66 @@ export default function Home() {
   }
 
   function openGrazingModal(fieldId: string | null) {
+    setMobileQuickActionsOpen(false);
+    setMobileMenuOpen(false);
     if (!loadFields().length) {
-      alert('Add a field first.');
+      alert('Add a paddock first.');
       return;
     }
     setModal({ type: 'grazing', fieldId });
   }
 
-  function showFieldOnMap(id: string) {
-    setActiveTab('map');
-    setTimeout(() => selectField(id), 100);
-  }
-
   function pickFarmLocation() {
-    setActiveTab('map');
+    setPaddockMode('map');
+    setSearchParams({ view: 'paddocks' });
     setTimeout(() => window.dispatchEvent(new CustomEvent('gt:pick-farm-location')), 100);
   }
 
   function startAddingField() {
-    setActiveTab('map');
+    setMobileQuickActionsOpen(false);
+    setMobileMenuOpen(false);
+    setPaddockMode('map');
+    setSearchParams({ view: 'paddocks' });
     setTool('draw');
     setStatusText('Click to place corners · double-click (or first point) to close · Esc to cancel');
     window.setTimeout(() => mapRef.current?.invalidateSize(), 100);
   }
 
+  function setMapTool(nextTool: 'select' | 'draw' | 'split') {
+    setTool(nextTool);
+    setMobileMenuOpen(false);
+  }
+
+  function changePaddockMode(mode: 'map' | 'list') {
+    if (mode === 'list' && (tool !== 'select' || splitBoundary)) {
+      mapRef.current?.cancelPendingField();
+      setSplitBoundary(null);
+      setToolState('select');
+      setVertexCount(0);
+      setStatusText(DEFAULT_HINT);
+    }
+    setPaddockMode(mode);
+  }
+
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#workspace-main">Skip to main content</a>
       {mobileMenuOpen && <button className="mobile-sidebar-backdrop" aria-label="Close farm menu" onClick={() => setMobileMenuOpen(false)} />}
       <Sidebar
         hidden={sidebarHidden}
         mobileOpen={mobileMenuOpen}
-        onCollapse={() => setSidebarHidden(true)}
+        onCollapse={() => setSidebarHidden((hidden) => !hidden)}
         onMobileClose={() => setMobileMenuOpen(false)}
+        activeTab={activeTab}
+        paddockMode={paddockMode}
         tool={tool}
-        onSetTool={setTool}
+        onSetTool={setMapTool}
         vertexCount={vertexCount}
         onUndo={() => mapRef.current?.undoLastVertex()}
-        onCancelDraw={() => setTool('select')}
+        onCancelDraw={() => setMapTool('select')}
         toolHint={statusText}
         selectedFieldId={selectedFieldId}
-        onSelectField={selectField}
+        onSelectField={showPaddock}
         onDeleteSelected={handleDeleteSelected}
         onEditField={(id) => setModal({ type: 'edit', fieldId: id })}
         onHistoryField={(id) => setModal({ type: 'history', fieldId: id })}
@@ -362,7 +480,6 @@ export default function Home() {
         onOpenExport={() => setModal({ type: 'export' })}
         onOpenAbout={() => setModal({ type: 'about' })}
         onOpenGroups={() => setModal({ type: 'groups' })}
-        onShowDashboard={() => setActiveTab('dashboard')}
         onLogGrazing={() => openGrazingModal(null)}
         ndviEnabled={ndviEnabled}
         ndviStartDate={ndviStartDate}
@@ -390,26 +507,55 @@ export default function Home() {
         onTogglePressure={() => setPressureEnabled((enabled) => !enabled)}
       />
 
-      <main className="app-main">
+      <main id="workspace-main" className="app-main" ref={mainRef} tabIndex={-1}>
         <TabBar
           active={activeTab}
           farmName={loadFarmProfile()?.name ?? 'Farm workspace'}
           showMilk={showMilk}
-          onChange={(tab) => { setActiveTab(tab); setMobileMenuOpen(false); }}
+          mobileMenuOpen={mobileMenuOpen}
           onMenu={() => setMobileMenuOpen((open) => !open)}
+          onOpenGroups={() => setModal({ type: 'groups' })}
+          onOpenExport={() => setModal({ type: 'export' })}
+          onOpenAbout={() => setModal({ type: 'about' })}
         />
 
-        <div className={`tab-panel${activeTab === 'map' ? ' active' : ''}`}>
-          <Suspense fallback={<div className="map-loading" role="status">Loading map…</div>}>
+        <div className={`tab-panel paddocks-tab-panel paddocks-${paddockMode}${activeTab === 'paddocks' ? ' active' : ''}`}>
+          <header className="paddock-workspace-toolbar">
+            <h1>Paddocks</h1>
+            <div className="paddock-view-switch" role="group" aria-label="Paddock view">
+              <button type="button" aria-pressed={paddockMode === 'map'} onClick={() => changePaddockMode('map')}>Map</button>
+              <button type="button" aria-pressed={paddockMode === 'list'} onClick={() => changePaddockMode('list')}>List</button>
+            </div>
+          </header>
+          <div className="paddock-map-stage" hidden={paddockMode !== 'map'}>
+          <div className="mobile-map-actions">
+            {mobileQuickActionsOpen && (
+              <div className="mobile-map-quick-menu">
+                <button type="button" onClick={startAddingField}><span aria-hidden="true">⌖</span> Draw a paddock</button>
+                <button type="button" onClick={() => openGrazingModal(null)}><span aria-hidden="true">✓</span> Log grazing</button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="mobile-map-add"
+              aria-expanded={mobileQuickActionsOpen}
+              aria-label={mobileQuickActionsOpen ? 'Close quick actions' : 'Add paddock or grazing event'}
+              onClick={() => setMobileQuickActionsOpen((open) => !open)}
+            >
+              <span aria-hidden="true">{mobileQuickActionsOpen ? '×' : '+'}</span>
+              <span>{mobileQuickActionsOpen ? 'Close' : 'Add'}</span>
+            </button>
+          </div>
+          <Suspense fallback={<MapLoadingFallback setLongOperationMessage={setLongOperationMessage} />}>
           <MapView
             ref={mapRef}
             selectedFieldId={selectedFieldId}
-            onSelectField={selectField}
+            onSelectField={showPaddock}
             onDeselect={deselect}
             tool={tool}
             onFieldDrawn={handleFieldDrawn}
             onVertexCount={setVertexCount}
-            onStatus={setStatusText}
+            onStatus={updateMapStatus}
             onBoundaryDrawn={handleBoundaryDrawn}
             previewGeometries={campGeometries}
             previewNames={campNames}
@@ -510,22 +656,10 @@ export default function Home() {
               </div>
             </aside>
           )}
-          {sidebarHidden && (
-            <button
-              className="sb-expand-btn"
-              style={{ display: 'flex' }}
-              onClick={() => setSidebarHidden(false)}
-              title="Show sidebar"
-              aria-label="Show sidebar"
-            >
-              <Icon name="menu" size={19} />
-            </button>
-          )}
           <StatusBar statusText={statusText} />
           {selectedFieldId && (
-            <section className="field-bottom-sheet" aria-label="Selected field details">
+            <section className="field-bottom-sheet" aria-label={`Selected paddock ${loadFields().find((field) => field.id === selectedFieldId)?.name ?? ''}`}>
               <div className="field-bottom-sheet-header">
-                <strong>{loadFields().find((field) => field.id === selectedFieldId)?.name ?? 'Selected field'}</strong>
                 <button type="button" className="field-sheet-close" onClick={deselect} aria-label="Close field details">×</button>
               </div>
               <FieldDetail
@@ -538,14 +672,40 @@ export default function Home() {
               />
             </section>
           )}
+          </div>
+          {paddockMode === 'list' && (
+            <div className="paddock-list-workspace">
+              <section className="paddock-list-panel" aria-label="Paddock list">
+                <FieldList selectedFieldId={selectedFieldId} onSelect={showPaddock} />
+              </section>
+              {selectedFieldId && (
+                <section className="paddock-list-detail" aria-label="Selected paddock details">
+                  <FieldDetail
+                    fieldId={selectedFieldId}
+                    onEdit={(id) => setModal({ type: 'edit', fieldId: id })}
+                    onHistory={(id) => setModal({ type: 'history', fieldId: id })}
+                    onGraze={(id) => openGrazingModal(id)}
+                    onEditBoundary={(id) => mapRef.current?.editBoundary(id)}
+                    onDelete={handleDeleteSelected}
+                  />
+                </section>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className={`tab-panel${activeTab === 'dashboard' ? ' active' : ''}`}>
-          {activeTab === 'dashboard' && (
+        <div className={`tab-panel${activeTab === 'today' ? ' active' : ''}`}>
+          {activeTab === 'today' && (
             <Dashboard
-              onSelectField={showFieldOnMap}
+              onSelectPaddock={showPaddock}
               onPickFarmLocation={pickFarmLocation}
-              onAddField={startAddingField}
+              onAddPaddock={startAddingField}
+              onLogGrazing={(fieldId) => openGrazingModal(fieldId)}
+              onLogMilk={() => {
+                if (showMilk) setSearchParams({ view: 'milk' });
+              }}
+              milkTrackingEnabled={showMilk}
+              onRecommendationChange={setPoliteMessage}
             />
           )}
         </div>
@@ -553,29 +713,27 @@ export default function Home() {
         {showMilk && <div className={`tab-panel${activeTab === 'milk' ? ' active' : ''}`}>
           {activeTab === 'milk' && (
             <MilkProduction
-              onSelectField={showFieldOnMap}
+              onSelectField={showPaddock}
               onOpenGroups={() => setModal({ type: 'groups' })}
-              onOpenMap={() => setActiveTab('map')}
+              onOpenMap={() => setSearchParams({ view: 'paddocks' })}
             />
           )}
         </div>}
 
-        <div className={`tab-panel${activeTab === 'rotation' ? ' active' : ''}`}>
-          {activeTab === 'rotation' && (
-            <RotationPlanner onSelectField={showFieldOnMap} />
+        <div className={`tab-panel${activeTab === 'plan' ? ' active' : ''}`}>
+          {activeTab === 'plan' && (
+            <RotationPlanner onSelectPaddock={showPaddock} />
           )}
         </div>
-        <div className={`tab-panel${activeTab === 'reports' ? ' active' : ''}`}>
-          {activeTab === 'reports' && (
-            <Suspense fallback={<div role="status">Loading reports…</div>}><Reports /></Suspense>
-          )}
-        </div>
-        <div className={`tab-panel${activeTab === 'analytics' ? ' active' : ''}`}>
-          {activeTab === 'analytics' && (
-            <Suspense fallback={<div role="status">Loading analytics…</div>}><Analytics onSelectField={showFieldOnMap} /></Suspense>
+        <div className={`tab-panel${activeTab === 'patterns' ? ' active' : ''}`}>
+          {activeTab === 'patterns' && (
+            <Patterns onSelectPaddock={showPaddock} />
           )}
         </div>
       </main>
+
+      <div className="sr-only" role="status" aria-atomic="true">{politeMessage}</div>
+      <div className="sr-only" role="status" aria-atomic="true">{longOperationMessage}</div>
 
       {modal?.type === 'name' && <NameFieldModal onSave={handleNameSave} onCancel={handleNameCancel} />}
 
@@ -588,7 +746,9 @@ export default function Home() {
           preFieldId={modal.fieldId}
           onSaved={(fieldId) => {
             setModal(null);
-            selectField(fieldId);
+            showPaddock(fieldId);
+            const name = loadFields().find((field) => field.id === fieldId)?.name ?? 'Paddock';
+            setPoliteMessage(`Grazing event saved for ${name}.`);
           }}
           onClose={() => setModal(null)}
         />

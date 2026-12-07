@@ -25,14 +25,6 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
   const activeEvent = events.find((e) => e.startDate <= today && e.endDate >= today);
   const pct = events.length ? getReadinessPct(field) : 0;
 
-  let stockWarning: string | null = null;
-  if (last && field.maxAUperHa) {
-    const auHa = last.animalCount / field.areaHa;
-    if (auHa > field.maxAUperHa) {
-      stockWarning = `Above limit · Last event: ${auHa.toFixed(1)} head/ha exceeds ${field.maxAUperHa} head/ha`;
-    }
-  }
-
   const barClr = pct >= 100 ? '#10b981' : pct >= 60 ? '#f59e0b' : '#9ca3af';
 
   function endGrazingToday() {
@@ -55,6 +47,7 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
 
   return (
     <div>
+      <h2 className="selected-paddock-heading" tabIndex={-1}>{field.name}</h2>
       <div className="detail-row">
         <span className="detail-key">Name</span>
         <span className="detail-val">{field.name}</span>
@@ -82,7 +75,7 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
         <span className="detail-val">{activeEvent ? `Grazing since ${fmtDate(activeEvent.startDate)}` : restDays !== null ? `${restDays} days` : 'No events yet'}</span>
       </div>
       <div className="detail-row">
-        <span className="detail-key">Max head/ha</span>
+        <span className="detail-key">Max AU/ha</span>
         <span className="detail-val">{field.maxAUperHa || '—'}</span>
       </div>
       <div className="detail-row">
@@ -101,14 +94,8 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
       </div>
       <div className="rest-prog-lbl">
         <span>Rest progress</span>
-        <span>{events.length ? `${pct}%${pct < 100 ? ` · ${Math.max(0, field.restTarget - (restDays || 0))}d left` : ' · Ready!'}` : 'No history'}</span>
+        <span>{events.length ? `${pct}%${pct < 100 ? ` · ${Math.max(0, field.restTarget - (restDays || 0))}d left` : ' · Rest target met'}` : 'No history'}</span>
       </div>
-
-      {stockWarning && (
-        <div className="warn-box alert" style={{ margin: '8px 0', fontSize: 11 }}>
-          {stockWarning}
-        </div>
-      )}
 
       <div className="detail-actions">
         <button className="detail-btn edit" onClick={() => onEdit(fieldId)}>
@@ -129,7 +116,7 @@ export default function FieldDetail({ fieldId, onEdit, onHistory, onGraze, onEdi
           + Graze
         </button>
         <button className="detail-btn delete-field-btn" onClick={() => onDelete(fieldId)}>
-          Delete field
+          Delete paddock
         </button>
       </div>
     </div>

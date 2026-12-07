@@ -241,15 +241,15 @@ export default function Reports() {
     <div className="sv reports-view">
       <header className="analytics-header">
         <div className="analytics-eyebrow">FARM RECORDS</div>
-        <h1>Reports &amp; exports</h1>
+        <h2>Reports &amp; exports</h2>
         <p>Choose the period and data that should appear. Reports only include records overlapping these dates.</p>
       </header>
       <section className="card report-section report-builder">
         <div>
-          <h2 className="card-title">Build a PDF report</h2>
+          <h3 className="card-title">Build a PDF report</h3>
           <p>Pick a reporting period and select the sections to include.</p>
         </div>
-        <div className="report-period-presets" aria-label="Quick date ranges">
+        <div className="report-period-presets" role="group" aria-label="Quick date ranges">
           <button type="button" onClick={() => choosePeriod('month')}>This month</button>
           <button type="button" onClick={() => choosePeriod('30days')}>Last 30 days</button>
           <button type="button" onClick={() => choosePeriod('90days')}>Last 90 days</button>
@@ -278,8 +278,8 @@ export default function Reports() {
         </div>
         {sections.includes('charts') && (
           <div className="report-chart-grid">
-            <section className="report-chart" aria-label="Grazing events by month chart">
-              <h3>Grazing events by month</h3>
+            <section className="report-chart" aria-labelledby="grazing-chart-heading">
+              <h4 id="grazing-chart-heading">Grazing events by month</h4>
               {monthlyGrazing.length ? <div className="report-bars">{monthlyGrazing.map(({ key, label, count }) => (
                 <div className="report-bar-column" key={key} title={`${label}: ${count} active events`}>
                   <strong>{count}</strong><span style={{ height: `${Math.max(4, count / Math.max(...monthlyGrazing.map((month) => month.count)) * 100)}%` }} /><small>{label}</small>
@@ -287,7 +287,7 @@ export default function Reports() {
               ))}</div> : <p>No grazing activity in this period.</p>}
             </section>
             {milkEnabled && sections.includes('milkProduction') && <section className="report-chart" aria-label="Milk production by month chart">
-              <h3>Milk litres by month</h3>
+              <h4>Milk litres by month</h4>
               {monthlyMilk.length ? <div className="report-bars">{monthlyMilk.map(({ key, label, litres }) => (
                 <div className="report-bar-column" key={key} title={`${label}: ${litres.toFixed(1)} L`}>
                   <strong>{Math.round(litres)}</strong><span style={{ height: `${Math.max(4, litres / Math.max(...monthlyMilk.map((month) => month.litres)) * 100)}%` }} /><small>{label}</small>
@@ -303,7 +303,7 @@ export default function Reports() {
       </section>
       <section className="card report-section">
         <div>
-          <h2 className="card-title">Data export</h2>
+          <h3 className="card-title">Data export</h3>
           <p>Download a complete backup or export farm records for other tools.</p>
         </div>
         <div className="report-export-actions">

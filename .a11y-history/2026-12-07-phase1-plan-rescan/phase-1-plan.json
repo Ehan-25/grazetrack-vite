@@ -1,0 +1,39 @@
+{
+  "skill": "markdown-scanner",
+  "scope": ["docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"],
+  "findings": [
+    {
+      "rule": "MD-BOLD-HEADING",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:59",
+      "summary": "Standalone bold labels are used instead of Markdown heading semantics.",
+      "fix": "Convert structural labels such as Files and Interfaces to appropriate heading levels, while keeping inline metadata in bold.",
+      "evidence": "**Files:** and **Interfaces:**"
+    },
+    {
+      "rule": "PLAIN-TECHNICAL-JARGON",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md:239",
+      "summary": "The NDVI abbreviation is introduced without an explanation.",
+      "fix": "Explain NDVI on first use, for example: normalized difference vegetation index (NDVI).",
+      "evidence": "NDVI updates"
+    }
+  ],
+  "passed": [
+    "Domain 1: Descriptive Links",
+    "Domain 2: Image Alt Text",
+    "Domain 3: Heading Hierarchy",
+    "Domain 4: Table Accessibility",
+    "Domain 5: Emoji",
+    "Domain 6: Mermaid and ASCII Diagrams",
+    "Domain 7: Em-Dash and En-Dash Normalization",
+    "Domain 8: Anchor Links",
+    "Domain 9: Plain Language and List Structure"
+  ],
+  "notes": [
+    "Emoji preference was remove-all; no emoji occurrences were found.",
+    "No Markdown tables, diagrams, links, anchors, em dashes, en dashes, or markdownlint violations were found."
+  ]
+}
