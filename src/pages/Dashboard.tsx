@@ -6,19 +6,20 @@ import { loadFarmProfile, saveFarmProfile } from '@/lib/localStore';
 import WeatherCard from '@/components/WeatherCard';
 
 function statusFillColor(field: ReturnType<typeof loadFields>[number], status: { cls: string }): string {
-  if (status.cls === 'grazing') return '#22c55e';
-  if (status.cls === 'ready') return '#4ade80';
-  if (status.cls === 'resting') return '#facc15';
-  if (status.cls === 'danger') return '#f87171';
+  if (status.cls === 'grazing') return '#286747';
+  if (status.cls === 'ready') return '#b7d98f';
+  if (status.cls === 'resting') return '#e8c06a';
+  if (status.cls === 'danger') return '#c76458';
   return field.color || '#2d6a4f';
 }
 
 interface Props {
   onSelectField: (id: string) => void;
   onPickFarmLocation: () => void;
+  onAddField: () => void;
 }
 
-export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) {
+export default function Dashboard({ onSelectField, onPickFarmLocation, onAddField }: Props) {
   useGtRefresh();
 
   const fields = loadFields();
@@ -64,9 +65,14 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
           <h1>Dashboard</h1>
           <p className="page-heading-copy">A summary of field activity and farm conditions.</p>
         </div>
-        <time dateTime={today} className="page-heading-date">
-          {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${today}T12:00:00`))}
-        </time>
+        <div className="page-heading-actions">
+          <button type="button" className="dashboard-add-field" onClick={onAddField}>
+            <span aria-hidden="true">+</span> Add field
+          </button>
+          <time dateTime={today} className="page-heading-date">
+            {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${today}T12:00:00`))}
+          </time>
+        </div>
       </header>
       <div className="kpi-row">
         {kpis.map((c) => (
@@ -89,7 +95,7 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
                   <button
                     type="button"
                     key={f.id}
-                    className="status-tile"
+                    className={`status-tile status-tile-${s.cls}`}
                     style={{ background: statusFillColor(f, s) }}
                     title={`${s.label}: ${getStatusDescription(f)}`}
                     onClick={() => onSelectField(f.id)}
@@ -104,7 +110,16 @@ export default function Dashboard({ onSelectField, onPickFarmLocation }: Props) 
               })}
             </div>
           ) : (
-            <p style={{ color: '#9ca3af', fontSize: 12 }}>No fields yet.</p>
+            <div className="dashboard-empty-fields">
+              <span className="dashboard-empty-mark" aria-hidden="true">＋</span>
+              <div>
+                <strong>Your farm map is ready</strong>
+                <p>Add your first field boundary to start tracking grazing, recovery and farm activity.</p>
+              </div>
+              <button type="button" className="dashboard-empty-action" onClick={onAddField}>
+                Draw your first field <span aria-hidden="true">→</span>
+              </button>
+            </div>
           )}
         </div>
         {preferences.showWeather && <WeatherCard

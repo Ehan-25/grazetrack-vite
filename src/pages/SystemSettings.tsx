@@ -78,7 +78,7 @@ export default function SystemSettings() {
         <section className="card settings-card">
           <div className="account-section-heading">
             <span className="account-key-icon" aria-hidden="true">☷</span>
-            <div><h2>Dashboard layout</h2><p>Hide sections you don’t use. These settings are saved for this account on this device.</p></div>
+            <div><h2>Dashboard layout</h2><p>Choose the information you want to see first. These preferences are saved on this device.</p></div>
           </div>
           <form className="settings-options" onSubmit={savePreferences}>
             <label className="settings-option">
@@ -99,7 +99,9 @@ export default function SystemSettings() {
             </label>
             {preferencesError && <p className="account-message error" role="alert">{preferencesError}</p>}
             {preferencesMessage && <p className="account-message success" role="status">{preferencesMessage}</p>}
-            <button type="submit" className="btn-primary account-password-submit">Save preferences</button>
+            <div className="settings-form-actions">
+              <button type="submit" className="btn-primary account-password-submit">Save preferences</button>
+            </div>
           </form>
         </section>
 
@@ -108,9 +110,13 @@ export default function SystemSettings() {
             <span className="account-key-icon" aria-hidden="true">⇧</span>
             <div><h2>Farm data &amp; backups</h2><p>Export a portable backup or restore a previous one. Restore replaces current records.</p></div>
           </div>
+          <div className="settings-backup-notice">
+            <span aria-hidden="true">!</span>
+            <p>Restoring replaces the farm records currently on this device. Export a backup first if you may need to keep them.</p>
+          </div>
           <div className="settings-backup-actions">
-            <button type="button" className="report-primary" onClick={exportJSON}>↓ Export JSON backup</button>
-            <button type="button" className="report-export" disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? 'Restoring backup…' : '↑ Restore JSON backup'}</button>
+            <button type="button" className="report-primary" onClick={exportJSON}><span aria-hidden="true">↓</span> Export backup</button>
+            <button type="button" className="report-export" disabled={busy} onClick={() => fileInput.current?.click()}><span aria-hidden="true">↑</span> {busy ? 'Restoring backup…' : 'Restore backup'}</button>
             <input ref={fileInput} type="file" accept=".json,application/json" onChange={(event) => void restoreBackup(event)} hidden />
             <p className="settings-help">Backups include fields and their notes, grazing history, animal groups, milk records, farm profile, and workspace preferences.</p>
             {backupError && <p className="account-message error" role="alert">{backupError}</p>}

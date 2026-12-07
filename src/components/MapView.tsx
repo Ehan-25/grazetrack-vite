@@ -7,6 +7,7 @@ import { loadEvents, loadFields, loadFarmProfile, saveFarmProfile, saveFields, n
 import { getStatus, getStatusDescription } from '@/lib/status';
 import { calcAreaHa } from '@/lib/geo';
 import type { Field, FieldGeometry, FieldType } from '@/lib/types';
+import { getNdviBufferDates } from '@/lib/ndviTimeline';
 import { daysBetween, uid } from '@/lib/utils';
 
 export interface MapViewHandle {
@@ -29,7 +30,10 @@ interface Props {
   previewNames: string[];
   ndviEnabled: boolean;
   ndviDate: string;
+  ndviDates: string[];
   ndviOpacity: number;
+  onNdviFrameLoaded: (date: string) => void;
+  onNdviBufferProgress: (ready: number, total: number) => void;
   pressureEnabled: boolean;
   onVertexCount: (n: number) => void;
   onStatus: (msg: string) => void;
@@ -53,8 +57,15 @@ function escapeHtml(value: string): string {
   })[character]!);
 }
 
+interface NdviFrameLayer {
+  layer: L.TileLayer;
+  loaded: boolean;
+  onLoad: () => void;
+  onTileError: () => void;
+}
+
 const MapView = forwardRef<MapViewHandle, Props>(function MapView(
-  { selectedFieldId, onSelectField, onDeselect, tool, onFieldDrawn, onBoundaryDrawn, previewGeometries, previewNames, ndviEnabled, ndviDate, ndviOpacity, pressureEnabled, onVertexCount, onStatus },
+  { selectedFieldId, onSelectField, onDeselect, tool, onFieldDrawn, onBoundaryDrawn, previewGeometries, previewNames, ndviEnabled, ndviDate, ndviDates, ndviOpacity, onNdviFrameLoaded, onNdviBufferProgress, pressureEnabled, onVertexCount, onStatus },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -65,6 +76,7 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
   const pendingLayerRef = useRef<L.Layer | null>(null);
   const previewLayerGroupRef = useRef<L.FeatureGroup | null>(null);
   const ndviLayerRef = useRef<L.TileLayer | null>(null);
+  const ndviFrameLayersRef = useRef(new Map<string, NdviFrameLayer>());
   const boundaryEditGroupRef = useRef<L.FeatureGroup | null>(null);
   const boundaryEditControlRef = useRef<L.Control.Draw | null>(null);
   const boundaryEditFieldIdRef = useRef<string | null>(null);
@@ -75,9 +87,19 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
   const toolRef = useRef(tool);
   const onBoundaryDrawnRef = useRef(onBoundaryDrawn);
   const onStatusRef = useRef(onStatus);
+  const onNdviFrameLoadedRef = useRef(onNdviFrameLoaded);
+  const onNdviBufferProgressRef = useRef(onNdviBufferProgress);
+  const ndviOpacityRef = useRef(ndviOpacity);
+  const ndviDateRef = useRef(ndviDate);
+  const ndviDatesRef = useRef(ndviDates);
   toolRef.current = tool;
   onBoundaryDrawnRef.current = onBoundaryDrawn;
   onStatusRef.current = onStatus;
+  onNdviFrameLoadedRef.current = onNdviFrameLoaded;
+  onNdviBufferProgressRef.current = onNdviBufferProgress;
+  ndviOpacityRef.current = ndviOpacity;
+  ndviDateRef.current = ndviDate;
+  ndviDatesRef.current = ndviDates;
 
   useEffect(() => {
     selectedFieldIdRef.current = selectedFieldId;
@@ -327,24 +349,109 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (ndviLayerRef.current) {
-      map.removeLayer(ndviLayerRef.current);
+
+    const reportBufferProgress = () => {
+      const currentDate = ndviDateRef.current;
+      const dates = getNdviBufferDates(ndviDatesRef.current, currentDate);
+      const ready = dates.filter((date) => ndviFrameLayersRef.current.get(date)?.loaded).length;
+      onNdviBufferProgressRef.current(ready, dates.length);
+    };
+
+    const removeFrameLayer = (date: string, frame: NdviFrameLayer) => {
+      frame.layer.off('load', frame.onLoad);
+      frame.layer.off('tileerror', frame.onTileError);
+      if (map.hasLayer(frame.layer)) map.removeLayer(frame.layer);
+      ndviFrameLayersRef.current.delete(date);
+    };
+
+    const showFrame = (date: string, frame: NdviFrameLayer) => {
+      const previousLayer = ndviLayerRef.current;
+      if (previousLayer === frame.layer) {
+        onNdviFrameLoadedRef.current(date);
+        return;
+      }
+
+      ndviLayerRef.current = frame.layer;
+      frame.layer.setOpacity(ndviOpacityRef.current);
+      onNdviFrameLoadedRef.current(date);
+
+      if (previousLayer) {
+        window.setTimeout(() => {
+          if (mapRef.current !== map || ndviLayerRef.current === previousLayer) return;
+          const previousDate = [...ndviFrameLayersRef.current.entries()]
+            .find(([, candidate]) => candidate.layer === previousLayer)?.[0];
+          if (previousDate !== undefined) {
+            const previousFrame = ndviFrameLayersRef.current.get(previousDate);
+            if (previousFrame) removeFrameLayer(previousDate, previousFrame);
+          } else if (map.hasLayer(previousLayer)) {
+            map.removeLayer(previousLayer);
+          }
+        }, 240);
+      }
+    };
+
+    if (!ndviEnabled) {
+      for (const [date, frame] of ndviFrameLayersRef.current) removeFrameLayer(date, frame);
       ndviLayerRef.current = null;
+      onNdviBufferProgressRef.current(0, 0);
+      return;
     }
-    if (!ndviEnabled) return;
-    let hadTileError = false;
-    const layer = L.tileLayer(
-      `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/${ndviDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png`,
-      { maxNativeZoom: 9, maxZoom: 20, opacity: ndviOpacity, attribution: 'NASA GIBS / MODIS' },
-    );
-    layer.on('tileerror', () => {
-      if (hadTileError) return;
-      hadTileError = true;
-      onStatusRef.current('Vegetation imagery is unavailable for this date or area.');
-    });
-    layer.addTo(map);
-    ndviLayerRef.current = layer;
-  }, [ndviEnabled, ndviDate, ndviOpacity]);
+
+    const currentIndex = ndviDates.indexOf(ndviDate);
+    const bufferedDates = getNdviBufferDates(ndviDates, ndviDate);
+    const desiredDates = new Set([ndviDate, ...bufferedDates]);
+
+    for (const [date, frame] of ndviFrameLayersRef.current) {
+      if (!desiredDates.has(date) && frame.layer !== ndviLayerRef.current) {
+        removeFrameLayer(date, frame);
+      }
+    }
+
+    const ensureFrameLayer = (date: string): NdviFrameLayer => {
+      const cached = ndviFrameLayersRef.current.get(date);
+      if (cached) return cached;
+
+      const layer = L.tileLayer(
+        `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png`,
+        { maxNativeZoom: 9, maxZoom: 20, opacity: 0, keepBuffer: 1, attribution: 'NASA GIBS / MODIS' },
+      );
+      let hadTileError = false;
+      const frame: NdviFrameLayer = {
+        layer,
+        loaded: false,
+        onLoad: () => undefined,
+        onTileError: () => undefined,
+      };
+      frame.onLoad = () => {
+        frame.loaded = true;
+        if (ndviDateRef.current === date) showFrame(date, frame);
+        reportBufferProgress();
+      };
+      frame.onTileError = () => {
+        if (hadTileError || ndviDateRef.current !== date) return;
+        hadTileError = true;
+        onStatusRef.current('Vegetation imagery is unavailable for this date or area.');
+      };
+      ndviFrameLayersRef.current.set(date, frame);
+      layer.on('load', frame.onLoad);
+      layer.on('tileerror', frame.onTileError);
+      layer.addTo(map);
+      const container = layer.getContainer();
+      if (container) container.style.transition = 'opacity 240ms ease';
+      return frame;
+    };
+
+    const currentFrame = ensureFrameLayer(ndviDate);
+    if (currentFrame.loaded || currentIndex < 0) {
+      if (currentFrame.loaded) showFrame(ndviDate, currentFrame);
+    }
+    bufferedDates.forEach(ensureFrameLayer);
+    reportBufferProgress();
+  }, [ndviEnabled, ndviDate, ndviDates]);
+
+  useEffect(() => {
+    ndviLayerRef.current?.setOpacity(ndviOpacity);
+  }, [ndviOpacity]);
 
   // ---- draw tool on/off, mirrors the original's setTool('draw') ----
   useEffect(() => {

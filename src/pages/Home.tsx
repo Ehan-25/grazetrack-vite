@@ -20,7 +20,16 @@ import { calcAreaHa } from '@/lib/geo';
 import { splitBoundary as createCampGeometries, type SplitDirection } from '@/lib/splitGeometry';
 import { uid } from '@/lib/utils';
 import { isMilkProductionEnabled } from '@/lib/farmFeatures';
+import { fetchNdviAvailableDates, firstNdviDateOnOrAfter, getNdviBufferDates } from '@/lib/ndviTimeline';
 import type { FieldGeometry, FieldType } from '@/lib/types';
+
+const NDVI_FRAME_INTERVAL_MS = 650;
+
+function initialNdviDate() {
+  const date = new Date();
+  date.setDate(date.getDate() - 24);
+  return date.toISOString().slice(0, 10);
+}
 
 const DEFAULT_HINT = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   ? 'Tap a field on the map to select it'
@@ -79,11 +88,18 @@ export default function Home() {
   const [splitAngle, setSplitAngle] = useState(0);
   const [campSettings, setCampSettings] = useState<CampSettings[]>([]);
   const [ndviEnabled, setNdviEnabled] = useState(false);
-  const [ndviDate, setNdviDate] = useState(() => {
-    const date = new Date();
-    date.setDate(date.getDate() - 24);
-    return date.toISOString().slice(0, 10);
-  });
+  const [ndviStartDate, setNdviStartDate] = useState(initialNdviDate);
+  const [ndviDate, setNdviDate] = useState(initialNdviDate);
+  const [ndviDates, setNdviDates] = useState<string[]>([]);
+  const [ndviDatesLoading, setNdviDatesLoading] = useState(false);
+  const [ndviDatesError, setNdviDatesError] = useState('');
+  const [ndviPlaying, setNdviPlaying] = useState(false);
+  const [ndviLoadedDate, setNdviLoadedDate] = useState('');
+  const [ndviBufferProgress, setNdviBufferProgress] = useState({ ready: 0, total: 0 });
+  const [ndviRetryCount, setNdviRetryCount] = useState(0);
+  const ndviStartDateRef = useRef(ndviStartDate);
+  const latestNdviDate = ndviDates[ndviDates.length - 1] ?? '';
+  const ndviFrameLoading = ndviEnabled && ndviDate !== ndviLoadedDate;
   const [ndviOpacity, setNdviOpacity] = useState(0.7);
   const [pressureEnabled, setPressureEnabled] = useState(false);
   const campGeometries = useMemo(
@@ -105,8 +121,83 @@ export default function Home() {
     : 'No paddocks fit inside this boundary';
 
   useEffect(() => {
+    if (!ndviEnabled) return;
+
+    const controller = new AbortController();
+    fetchNdviAvailableDates(controller.signal)
+      .then((dates) => {
+        if (controller.signal.aborted) return;
+        const startDate = firstNdviDateOnOrAfter(ndviStartDateRef.current, dates);
+        setNdviDates(dates);
+        setNdviBufferProgress({ ready: 0, total: getNdviBufferDates(dates, startDate).length });
+        ndviStartDateRef.current = startDate;
+        setNdviStartDate(startDate);
+        setNdviDate(startDate);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setNdviDatesError(cause instanceof Error ? cause.message : 'Could not load NASA NDVI dates.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setNdviDatesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [ndviEnabled, ndviRetryCount]);
+
+  useEffect(() => {
+    if (!ndviPlaying || ndviDatesLoading || ndviDatesError || ndviFrameLoading || ndviBufferProgress.ready < ndviBufferProgress.total || ndviDates.length < 2) return;
+
+    const timer = window.setTimeout(() => {
+      const currentIndex = ndviDates.indexOf(ndviDate);
+      if (currentIndex < 0) {
+        setNdviDate(firstNdviDateOnOrAfter(ndviStartDate, ndviDates));
+      } else if (currentIndex >= ndviDates.length - 1) {
+        setNdviPlaying(false);
+      } else {
+        setNdviDate(ndviDates[currentIndex + 1]);
+      }
+    }, NDVI_FRAME_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [ndviDate, ndviDates, ndviDatesError, ndviDatesLoading, ndviFrameLoading, ndviBufferProgress, ndviPlaying, ndviStartDate]);
+
+  useEffect(() => {
     if (activeTab === 'map') mapRef.current?.invalidateSize();
   }, [activeTab]);
+
+  function changeNdviStartDate(requestedDate: string) {
+    if (!requestedDate) return;
+    const startDate = firstNdviDateOnOrAfter(requestedDate, ndviDates);
+    setNdviPlaying(false);
+    setNdviBufferProgress({ ready: 0, total: getNdviBufferDates(ndviDates, startDate).length });
+    ndviStartDateRef.current = startDate;
+    setNdviStartDate(startDate);
+    setNdviDate(startDate);
+  }
+
+  function toggleNdviLayer() {
+    setNdviLoadedDate('');
+    setNdviBufferProgress({ ready: 0, total: ndviEnabled ? 0 : getNdviBufferDates(ndviDates, ndviDate).length });
+    if (ndviEnabled) {
+      setNdviPlaying(false);
+      setNdviDatesLoading(false);
+    } else {
+      setNdviDatesLoading(true);
+      setNdviDatesError('');
+    }
+    setNdviEnabled(!ndviEnabled);
+  }
+
+  function toggleNdviPlayback() {
+    if (ndviPlaying) {
+      setNdviPlaying(false);
+      return;
+    }
+    if (ndviDates.length < 2 || ndviDatesLoading || ndviDatesError || ndviFrameLoading || ndviBufferProgress.ready < ndviBufferProgress.total) return;
+    if (ndviDate >= latestNdviDate) setNdviDate(ndviStartDate);
+    setNdviPlaying(true);
+  }
 
   function selectField(id: string) {
     setSelectedFieldIdState(id);
@@ -240,6 +331,13 @@ export default function Home() {
     setTimeout(() => window.dispatchEvent(new CustomEvent('gt:pick-farm-location')), 100);
   }
 
+  function startAddingField() {
+    setActiveTab('map');
+    setTool('draw');
+    setStatusText('Click to place corners · double-click (or first point) to close · Esc to cancel');
+    window.setTimeout(() => mapRef.current?.invalidateSize(), 100);
+  }
+
   return (
     <div className="app-shell">
       {mobileMenuOpen && <button className="mobile-sidebar-backdrop" aria-label="Close farm menu" onClick={() => setMobileMenuOpen(false)} />}
@@ -267,11 +365,27 @@ export default function Home() {
         onShowDashboard={() => setActiveTab('dashboard')}
         onLogGrazing={() => openGrazingModal(null)}
         ndviEnabled={ndviEnabled}
+        ndviStartDate={ndviStartDate}
         ndviDate={ndviDate}
+        ndviDates={ndviDates}
+        ndviDatesLoading={ndviDatesLoading}
+        ndviDatesError={ndviDatesError}
+        ndviFrameLoading={ndviFrameLoading}
+        ndviBufferReady={ndviBufferProgress.ready}
+        ndviBufferTotal={ndviBufferProgress.total}
+        ndviPlaying={ndviPlaying}
         ndviOpacity={ndviOpacity}
         pressureEnabled={pressureEnabled}
-        onToggleNdvi={() => setNdviEnabled((enabled) => !enabled)}
-        onChangeNdviDate={setNdviDate}
+        onToggleNdvi={toggleNdviLayer}
+        onChangeNdviStartDate={changeNdviStartDate}
+        onSeekNdviDate={(date) => { setNdviPlaying(false); setNdviDate(date); }}
+        onToggleNdviPlayback={toggleNdviPlayback}
+        onRetryNdviDates={() => {
+          setNdviDatesLoading(true);
+          setNdviDatesError('');
+          setNdviBufferProgress({ ready: 0, total: 0 });
+          setNdviRetryCount((count) => count + 1);
+        }}
         onChangeNdviOpacity={setNdviOpacity}
         onTogglePressure={() => setPressureEnabled((enabled) => !enabled)}
       />
@@ -301,7 +415,14 @@ export default function Home() {
             previewNames={campNames}
             ndviEnabled={ndviEnabled}
             ndviDate={ndviDate}
+            ndviDates={ndviDates}
             ndviOpacity={ndviOpacity}
+            onNdviFrameLoaded={setNdviLoadedDate}
+            onNdviBufferProgress={(ready, total) => {
+              setNdviBufferProgress((previous) => previous.ready === ready && previous.total === total
+                ? previous
+                : { ready, total });
+            }}
             pressureEnabled={pressureEnabled}
           />
           </Suspense>
@@ -424,6 +545,7 @@ export default function Home() {
             <Dashboard
               onSelectField={showFieldOnMap}
               onPickFarmLocation={pickFarmLocation}
+              onAddField={startAddingField}
             />
           )}
         </div>

@@ -25,6 +25,7 @@ interface Props {
 export default function TabBar({ active, farmName, showMilk, onChange, onMenu }: Props) {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const signedIn = hasApiSession();
+  const visibleTabs = TABS.filter((tab) => tab.id !== 'milk' || showMilk);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -48,12 +49,12 @@ export default function TabBar({ active, farmName, showMilk, onChange, onMenu }:
       <div className="workspace-farm" title={farmName}>
         <span>Farm</span><strong>{farmName}</strong>
       </div>
-      <div className="tab-links" role="tablist" aria-label="Farm workspace">
-        {TABS.filter((tab) => tab.id !== 'milk' || showMilk).map((tab) => (
-        <button key={tab.id} role="tab" aria-selected={active === tab.id} className={`tab${active === tab.id ? ' active' : ''}`} onClick={() => onChange(tab.id)}>
-          <span className="tab-icon"><Icon name={tab.icon} size={17} /></span><span>{tab.label}</span>
-        </button>
-      ))}
+      <div className={`tab-links${showMilk ? ' has-milk' : ''}`} role="group" aria-label="Farm workspace pages">
+        {visibleTabs.map((tab) => (
+          <button key={tab.id} type="button" aria-current={active === tab.id ? 'page' : undefined} className={`tab${active === tab.id ? ' active' : ''}`} onClick={() => onChange(tab.id)}>
+            <span className="tab-icon"><Icon name={tab.icon} size={17} /></span><span>{tab.label}</span>
+          </button>
+        ))}
       </div>
       <details className="workspace-account">
         <summary aria-label={accountEmail ? `Account menu for ${accountEmail}` : 'Account menu'} title="Account">

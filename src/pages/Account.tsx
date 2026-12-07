@@ -100,7 +100,7 @@ export default function Account() {
   }
 
   return (
-    <main className="account-page">
+    <main className="account-page account-profile-page">
       <header className="account-page-header">
         <Link to="/" className="account-back-link"><span aria-hidden="true">←</span> Farm workspace</Link>
         <div className="account-title-row">

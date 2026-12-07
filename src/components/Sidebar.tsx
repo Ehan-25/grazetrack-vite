@@ -29,11 +29,22 @@ interface Props {
   onShowDashboard: () => void;
   onLogGrazing: () => void;
   ndviEnabled: boolean;
+  ndviStartDate: string;
   ndviDate: string;
+  ndviDates: string[];
+  ndviDatesLoading: boolean;
+  ndviDatesError: string;
+  ndviFrameLoading: boolean;
+  ndviBufferReady: number;
+  ndviBufferTotal: number;
+  ndviPlaying: boolean;
   ndviOpacity: number;
   pressureEnabled: boolean;
   onToggleNdvi: () => void;
-  onChangeNdviDate: (date: string) => void;
+  onChangeNdviStartDate: (date: string) => void;
+  onSeekNdviDate: (date: string) => void;
+  onToggleNdviPlayback: () => void;
+  onRetryNdviDates: () => void;
   onChangeNdviOpacity: (opacity: number) => void;
   onTogglePressure: () => void;
 }
@@ -45,6 +56,11 @@ export default function Sidebar(props: Props) {
   const storagePct = Math.min(100, storage.pct);
   const storageKB = (storage.used / 1024).toFixed(0);
   const maxKB = (storage.max / 1024).toFixed(0);
+  const ndviStartIndex = Math.max(0, props.ndviDates.indexOf(props.ndviStartDate));
+  const currentNdviIndex = props.ndviDates.indexOf(props.ndviDate);
+  const ndviFrameIndex = currentNdviIndex < ndviStartIndex ? ndviStartIndex : currentNdviIndex;
+  const latestNdviDate = props.ndviDates[props.ndviDates.length - 1] ?? '';
+  const ndviBuffering = props.ndviFrameLoading || props.ndviBufferReady < props.ndviBufferTotal;
 
   return (
     <aside className={`sidebar${props.hidden ? ' sb-hidden' : ''}${props.mobileOpen ? ' mobile-open' : ''}`}>
@@ -106,12 +122,72 @@ export default function Sidebar(props: Props) {
         </button>
         {props.ndviEnabled && (
           <div className="ndvi-panel">
-            <div className="ndvi-heading"><strong>Vegetation condition</strong><span>Satellite composite</span></div>
+            <div className="ndvi-heading"><strong>Vegetation condition</strong><span>MODIS 8-day</span></div>
             <div className="ndvi-legend-bar" />
             <div className="ndvi-legend-labels"><span>Low growth</span><span>High growth</span></div>
-            <label className="ndvi-control-label">Map date
-              <input type="date" value={props.ndviDate} onChange={(event) => props.onChangeNdviDate(event.target.value)} />
+            <label className="ndvi-control-label">Play from date
+              <input
+                type="date"
+                value={props.ndviStartDate}
+                min={props.ndviDates[0]}
+                max={latestNdviDate || undefined}
+                disabled={props.ndviDatesLoading || !props.ndviDates.length}
+                onChange={(event) => props.onChangeNdviStartDate(event.target.value)}
+              />
             </label>
+            <div className="ndvi-playback">
+              <button
+                type="button"
+                className="ndvi-play-button"
+                disabled={props.ndviDatesLoading
+                  || Boolean(props.ndviDatesError)
+                  || props.ndviDates.length < 2
+                  || (!props.ndviPlaying && ndviBuffering)}
+                onClick={props.onToggleNdviPlayback}
+              >
+                {props.ndviPlaying ? 'Pause' : 'Play'}
+              </button>
+              <span className="ndvi-frame-date" role="status">
+                {ndviBuffering && !props.ndviDatesLoading && !props.ndviDatesError && (
+                  <span className="ndvi-buffer-spinner" aria-hidden="true" />
+                )}
+                {props.ndviDatesLoading
+                  ? 'Loading dates…'
+                  : props.ndviDatesError
+                    ? 'Timeline unavailable'
+                    : props.ndviFrameLoading
+                      ? `Buffering ${props.ndviDate}…`
+                      : props.ndviBufferReady < props.ndviBufferTotal
+                        ? `Preparing next frames ${props.ndviBufferReady}/${props.ndviBufferTotal}…`
+                    : props.ndviDate
+                      ? `Showing ${props.ndviDate}`
+                      : 'No dates available'}
+              </span>
+            </div>
+            <input
+              className="ndvi-timeline"
+              type="range"
+              min={ndviStartIndex}
+              max={Math.max(ndviStartIndex, props.ndviDates.length - 1)}
+              value={ndviFrameIndex < 0 ? ndviStartIndex : ndviFrameIndex}
+              disabled={props.ndviDatesLoading || props.ndviDates.length < 2}
+              aria-label="NDVI playback timeline"
+              aria-valuetext={props.ndviDate}
+              onChange={(event) => {
+                const date = props.ndviDates[Number(event.target.value)];
+                if (date) props.onSeekNdviDate(date);
+              }}
+            />
+            <div className="ndvi-timeline-labels">
+              <span>{props.ndviStartDate}</span>
+              <span>{latestNdviDate ? `Latest ${latestNdviDate}` : ''}</span>
+            </div>
+            {props.ndviDatesError && (
+              <div className="ndvi-timeline-error" role="alert">
+                <span>{props.ndviDatesError}</span>
+                <button type="button" onClick={props.onRetryNdviDates}>Retry</button>
+              </div>
+            )}
             <label className="ndvi-control-label">Opacity
               <input type="range" min="0.2" max="0.9" step="0.05" value={props.ndviOpacity} onChange={(event) => props.onChangeNdviOpacity(Number(event.target.value))} />
             </label>
