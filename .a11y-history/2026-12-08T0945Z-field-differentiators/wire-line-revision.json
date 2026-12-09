@@ -1,0 +1,27 @@
+{
+  "skill": "design-system-auditor",
+  "scope": [
+    "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md"
+  ],
+  "findings": [
+    {
+      "rule": "COLOR-001",
+      "wcag": "1.4.11 AA",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:140-143",
+      "summary": "The layered wire stroke is not yet verified to retain a 3:1 contrasting edge across mixed basemap styles.",
+      "fix": "Specify the casing and keyline colors and widths, then verify that at least one edge maintains 3:1 contrast across light, dark, and mixed basemap areas before shipping.",
+      "evidence": "The ochre center stroke contrasts only 1.95:1 with Paper; the casing/keyline treatment is described qualitatively and validation against actual basemaps remains pending."
+    }
+  ],
+  "passed": [
+    "Light-mode focus: Pasture ink on Paper is 10.50:1, exceeding the 3:1 UI contrast threshold.",
+    "Dark-mode focus: Fence ochre on Deep soil is 8.07:1, exceeding the 3:1 UI contrast threshold.",
+    "Dark-mode action label: Deep soil text on Leaf is 11.42:1, exceeding the 4.5:1 normal-text threshold.",
+    "The area input, line-adjustment control, water confirmation, and action are each explicitly assigned 48-by-48 CSS-pixel targets."
+  ],
+  "notes": [
+    "After implementation, verify rendered line contrast against actual light, dark, and mixed basemap areas."
+  ]
+}

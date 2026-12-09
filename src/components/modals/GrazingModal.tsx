@@ -3,7 +3,7 @@ import Modal from './Modal';
 import GroupModal from './GroupModal';
 import { loadFields, loadEvents, saveEvents, loadGroups } from '@/lib/localStore';
 import { useGtRefresh } from '@/lib/useGtRefresh';
-import { uid, todayStr, addDays, groupMark, positiveInteger } from '@/lib/utils';
+import { uid, todayStr, groupMark, positiveInteger } from '@/lib/utils';
 import type { AnimalType } from '@/lib/types';
 
 type ErrorKey = 'group' | 'start' | 'end' | 'animalType' | 'count';
@@ -30,7 +30,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
   const [count, setCount] = useState(initialGroup ? String(initialGroup.count) : '');
   const [herd, setHerd] = useState(initialGroup?.herd ?? '');
   const [start, setStart] = useState(todayStr());
-  const [end, setEnd] = useState(addDays(todayStr(), 7));
+  const [end, setEnd] = useState(start);
   const [notes, setNotes] = useState('');
   const [showAddGroup, setShowAddGroup] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -63,18 +63,7 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
     });
   }
 
-  // Live stocking-rate warning — ported from checkStockingLive()
-  const field = fields.find((f) => f.id === fieldId);
   const countNum = positiveInteger(count);
-  let warning: { text: string; alert: boolean } | null = null;
-  if (field && countNum !== null && field.maxAUperHa) {
-    const auHa = countNum / field.areaHa;
-    if (auHa > field.maxAUperHa) {
-      warning = { text: `${auHa.toFixed(1)} head/ha exceeds the limit of ${field.maxAUperHa} head/ha.`, alert: true };
-    } else if (auHa > field.maxAUperHa * 0.85) {
-      warning = { text: `Note: ${auHa.toFixed(1)} head/ha — approaching limit of ${field.maxAUperHa} head/ha.`, alert: false };
-    }
-  }
 
   function handleSave() {
     const trimmedType = (animalType || '').trim();
@@ -276,7 +265,6 @@ export default function GrazingModal({ preFieldId, onSaved, onClose }: Props) {
         <p className="form-validation-error" role="alert">
           {Object.values(errors).filter(Boolean).join(' ')}
         </p>
-        {warning && <div className={`warn-box${warning.alert ? ' alert' : ''}`} role={warning.alert ? 'alert' : 'status'}>{warning.text}</div>}
       </Modal>
 
       {showAddGroup && (

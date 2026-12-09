@@ -2,6 +2,7 @@ import Modal from './Modal';
 import { loadFields, loadEvents, saveEvents } from '@/lib/localStore';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { fmtDate, daysBetween, cap } from '@/lib/utils';
+import { headPerHa } from '@/lib/phase1Rules';
 
 interface Props {
   fieldId: string;
@@ -57,8 +58,7 @@ export default function HistoryModal({ fieldId, onAddEvent, onClose }: Props) {
           </thead>
           <tbody>
             {events.map((e) => {
-              const auHa = field.areaHa > 0 ? (e.animalCount / field.areaHa).toFixed(1) : '—';
-              const overLimit = field.maxAUperHa !== null && e.animalCount / field.areaHa > field.maxAUperHa;
+              const density = headPerHa(e.animalCount, field.areaHa);
               return (
                 <tr key={e.id}>
                   <td>{fmtDate(e.startDate)}</td>
@@ -68,10 +68,7 @@ export default function HistoryModal({ fieldId, onAddEvent, onClose }: Props) {
                     {e.animalCount} {cap(e.animalType)}
                     {e.herd && <span className="ev-herd">{e.herd}</span>}
                   </td>
-                  <td>
-                    {overLimit && <span className="warning-label">Over limit · </span>}
-                    {auHa}
-                  </td>
+                  <td>{density === null ? '—' : density.toFixed(1)}</td>
                   <td style={{ color: '#6b7280', fontSize: 11 }}>{e.notes || '—'}</td>
                   <td>
                     <button className="del-ev-btn" onClick={() => deleteEvent(e.id)}>

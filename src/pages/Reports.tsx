@@ -280,7 +280,11 @@ export default function Reports() {
           <div className="report-chart-grid">
             <section className="report-chart" aria-labelledby="grazing-chart-heading">
               <h4 id="grazing-chart-heading">Grazing events by month</h4>
-              {monthlyGrazing.length ? <div className="report-bars">{monthlyGrazing.map(({ key, label, count }) => (
+              {monthlyGrazing.length ? <div
+                className="report-bars"
+                role="img"
+                aria-label={`Grazing events by month: ${monthlyGrazing.map(({ label, count }) => `${label}: ${count} ${count === 1 ? 'event' : 'events'}`).join('; ')}`}
+              >{monthlyGrazing.map(({ key, label, count }) => (
                 <div className="report-bar-column" key={key} title={`${label}: ${count} active events`}>
                   <strong>{count}</strong><span style={{ height: `${Math.max(4, count / Math.max(...monthlyGrazing.map((month) => month.count)) * 100)}%` }} /><small>{label}</small>
                 </div>
@@ -288,7 +292,11 @@ export default function Reports() {
             </section>
             {milkEnabled && sections.includes('milkProduction') && <section className="report-chart" aria-label="Milk production by month chart">
               <h4>Milk litres by month</h4>
-              {monthlyMilk.length ? <div className="report-bars">{monthlyMilk.map(({ key, label, litres }) => (
+              {monthlyMilk.length ? <div
+                className="report-bars"
+                role="img"
+                aria-label={`Milk production by month: ${monthlyMilk.map(({ label, litres }) => `${label}: ${litres.toFixed(1)} litres`).join('; ')}`}
+              >{monthlyMilk.map(({ key, label, litres }) => (
                 <div className="report-bar-column" key={key} title={`${label}: ${litres.toFixed(1)} L`}>
                   <strong>{Math.round(litres)}</strong><span style={{ height: `${Math.max(4, litres / Math.max(...monthlyMilk.map((month) => month.litres)) * 100)}%` }} /><small>{label}</small>
                 </div>

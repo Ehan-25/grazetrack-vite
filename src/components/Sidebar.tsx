@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import FieldList from './FieldList';
 import FieldDetail from './FieldDetail';
 import Icon from './Icon';
-import SyncStatusBadge from './SyncStatusBadge';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { getStorageUsage } from '@/lib/localStore';
 import type { Tab } from './TabBar';
@@ -257,10 +256,6 @@ export default function Sidebar(props: Props) {
 
       <details className="sb-farm-section">
         <summary className="sb-label">Farm &amp; data</summary>
-        <div className="sb-account">
-          <SyncStatusBadge />
-        </div>
-
         <div className="sb-storage">
           <div className="stor-track">
             <div className="stor-fill" style={{ width: `${storagePct}%` }} />

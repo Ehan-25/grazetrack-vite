@@ -143,6 +143,14 @@ export async function pullFromApiIfNewer() {
   setStatus('synced');
 }
 
+export async function retrySync() {
+  if (!isOnline()) {
+    setStatus('offline');
+    return;
+  }
+  await pullFromApiIfNewer();
+}
+
 let initialized = false;
 
 export function initSync() {

@@ -1,0 +1,56 @@
+{
+  "skill": "design-system-auditor",
+  "scope": [
+    "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md"
+  ],
+  "findings": [
+    {
+      "rule": "COLOR-CONTRAST-001",
+      "wcag": "1.4.11 AA",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:135",
+      "summary": "The ochre map-line stroke does not reach 3:1 contrast against the proposed light surface.",
+      "fix": "Specify a line treatment that maintains at least 3:1 contrast on expected map backgrounds, including light areas; verify the stroke and halo together against the basemap styles in use.",
+      "evidence": "#E5A33B on Paper #F5F2E8 is 1.95:1; Chalk #FFFFFF on Paper is 1.12:1."
+    },
+    {
+      "rule": "FOCUS-CONTRAST-001",
+      "wcag": "1.4.11 AA",
+      "severity": "serious",
+      "confidence": "high",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:135",
+      "summary": "The proposed ochre focus accent has insufficient contrast against the light surface.",
+      "fix": "Define a focus indicator color with at least 3:1 contrast against adjacent surfaces in each theme, and specify a visible keyboard-focus treatment.",
+      "evidence": "Ochre #E5A33B on Paper #F5F2E8 is 1.95:1; 3:1 is required for non-text contrast."
+    },
+    {
+      "rule": "ACTION-TEXT-CONTRAST-001",
+      "wcag": "1.4.3 AA",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:132",
+      "summary": "The dark-mode primary-action surface has no specified text color, so its label contrast cannot be verified.",
+      "fix": "Define an on-action text color for Leaf; Pasture ink or Deep soil both exceed 4.5:1 on Leaf. Do not use Chalk for the label.",
+      "evidence": "Leaf #B5D9BD is listed as a primary action; Chalk #FFFFFF on Leaf is 1.54:1."
+    },
+    {
+      "rule": "TOUCH-TARGET-SIZE-001",
+      "wcag": "2.5.8 AA",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:109",
+      "summary": "Only primary touch targets have a stated size; the minimum size of other map controls is unspecified.",
+      "fix": "Specify dimensions for every interactive map control, including inputs, checkboxes, and line-adjustment controls; ensure each is at least 24 by 24 CSS px or meets the spacing exception, with 48 by 48 px preferred for field use.",
+      "evidence": "The spec promises at least 48px primary targets but only says other map controls need large touch targets."
+    }
+  ],
+  "passed": [
+    "Pasture ink #173F2D on Paper #F5F2E8: 10.5:1; passes normal-text AA.",
+    "Leaf #B5D9BD on Deep soil #121B15: 11.42:1; passes normal-text AA.",
+    "Chalk #FFFFFF on Pasture ink #173F2D: 11.76:1; passes normal-text AA."
+  ],
+  "notes": [
+    "This is a design-spec review; rendered focus appearance, actual control dimensions, map-label contrast, and the temporary line over real basemap imagery could not be verified."
+  ]
+}

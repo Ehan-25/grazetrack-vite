@@ -74,7 +74,7 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
 
 function PrivacyPolicy() {
   return (
-    <main>
+    <main className="legal-page">
       <h1>Privacy Policy</h1>
       <p>Last updated: 3 November 2026</p>
       <p>
@@ -101,7 +101,7 @@ function PrivacyPolicy() {
 
 function TermsOfUse() {
   return (
-    <main>
+    <main className="legal-page">
       <h1>Terms of Use</h1>
       <p>Last updated: 3 November 2026</p>
       <p>

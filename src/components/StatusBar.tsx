@@ -10,7 +10,7 @@ export default function StatusBar({ statusText }: { statusText: string }) {
 
   return (
     <div className="map-statusbar">
-      <span className="map-status-text">{statusText}</span>
+      <span className="map-status-text" role="status" aria-live="polite" aria-atomic="true">{statusText}</span>
       <div className="map-stats">
         <span className="stat-item"><span>Paddocks</span> {fields.length}</span>
         <span className="stat-item"><span>Area</span> {totalHa.toFixed(1)} ha</span>

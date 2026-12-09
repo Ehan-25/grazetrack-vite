@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { loadFields, loadGroups, loadMilkRecords, saveMilkRecords } from '@/lib/localStore';
 import { hasMilkRecordForGroupAndDate, litresPerAnimalDay, milkForDate, milkForTrailingDays, summarizeMilkByCamp } from '@/lib/milk';
 import { fmtDate, positiveInteger, todayStr, uid } from '@/lib/utils';
+import { getLocalSaveMessage } from '@/lib/saveFeedback';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import type { MilkRecord } from '@/lib/types';
 
@@ -26,6 +27,7 @@ export default function MilkProduction({ onSelectField, onOpenGroups, onOpenMap 
   const [animalsMilked, setAnimalsMilked] = useState(groups[0]?.count ? String(groups[0].count) : '');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [savedMessage, setSavedMessage] = useState('');
 
   const activeGroup = groups.find((group) => group.id === groupId);
   const todayRecords = milkForDate(records, today);
@@ -42,6 +44,7 @@ export default function MilkProduction({ onSelectField, onOpenGroups, onOpenMap 
     setLitres('');
     setNotes('');
     setError('');
+    setSavedMessage('');
     const firstGroup = groups[0];
     setGroupId(firstGroup?.id ?? '');
     setAnimalsMilked(firstGroup?.count ? String(firstGroup.count) : '');
@@ -98,6 +101,7 @@ export default function MilkProduction({ onSelectField, onOpenGroups, onOpenMap 
       ? current.map((record) => record.id === recordId ? nextRecord : record)
       : [...current, nextRecord]);
     resetForm();
+    setSavedMessage(getLocalSaveMessage('Milk record'));
   }
 
   function editRecord(record: MilkRecord) {
@@ -109,6 +113,7 @@ export default function MilkProduction({ onSelectField, onOpenGroups, onOpenMap 
     setAnimalsMilked(String(record.animalsMilked));
     setNotes(record.notes);
     setError('');
+    setSavedMessage('');
     document.getElementById('milk-production-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -156,35 +161,37 @@ export default function MilkProduction({ onSelectField, onOpenGroups, onOpenMap 
             <form className="milk-entry-form" onSubmit={saveRecord}>
               <div className="milk-form-grid">
                 <label>Date
-                  <input type="date" max={today} value={date} onChange={(event) => setDate(event.target.value)} required />
+                  <input type="date" max={today} value={date} onChange={(event) => { setDate(event.target.value); setSavedMessage(''); }} required />
                 </label>
                 <label>Milking group
                   <select value={groupId} onChange={(event) => {
                     const nextGroup = groups.find((group) => group.id === event.target.value);
                     setGroupId(event.target.value);
                     setAnimalsMilked(nextGroup?.count ? String(nextGroup.count) : '');
+                    setSavedMessage('');
                   }}>
                     {!groups.some((group) => group.id === groupId) && <option value="" disabled>Choose a group</option>}
                     {groups.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.count} {group.type}</option>)}
                   </select>
                 </label>
                 <label>Camp / field
-                  <select value={fieldId} onChange={(event) => setFieldId(event.target.value)}>
+                  <select value={fieldId} onChange={(event) => { setFieldId(event.target.value); setSavedMessage(''); }}>
                     {fields.map((field) => <option key={field.id} value={field.id}>{field.name}</option>)}
                   </select>
                 </label>
                 <label>Milk produced (litres)
-                  <input type="number" min="0" max="100000" step="0.1" inputMode="decimal" value={litres} onChange={(event) => setLitres(event.target.value)} placeholder="e.g. 420" required />
+                  <input type="number" min="0" max="100000" step="0.1" inputMode="decimal" value={litres} onChange={(event) => { setLitres(event.target.value); setSavedMessage(''); }} placeholder="e.g. 420" required />
                 </label>
                 <label>Animals milked
-                  <input type="number" min="1" step="1" inputMode="numeric" value={animalsMilked} onChange={(event) => setAnimalsMilked(event.target.value)} required />
+                  <input type="number" min="1" step="1" inputMode="numeric" value={animalsMilked} onChange={(event) => { setAnimalsMilked(event.target.value); setSavedMessage(''); }} required />
                   <small>Group size: {activeGroup?.count ?? '—'}</small>
                 </label>
                 <label className="milk-notes-field">Notes <span>Optional</span>
-                  <input type="text" maxLength={240} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Feed, weather, health or other context" />
+                  <input type="text" maxLength={240} value={notes} onChange={(event) => { setNotes(event.target.value); setSavedMessage(''); }} placeholder="Feed, weather, health or other context" />
                 </label>
               </div>
               {error && <p className="form-validation-error" role="alert">{error}</p>}
+              <p className="milk-save-status" role="status" aria-live="polite" aria-atomic="true">{savedMessage}</p>
               <div className="milk-form-actions">
                 <button type="submit" className="btn-primary">{recordId ? 'Save changes' : 'Save milk record'}</button>
                 {recordId && <button type="button" className="btn-ghost" onClick={resetForm}>Cancel edit</button>}

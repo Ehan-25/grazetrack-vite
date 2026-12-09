@@ -124,6 +124,40 @@ describe('splitBoundary', () => {
     expect(parts.every((part) => calcAreaHa(part) >= 0.01)).toBe(true);
     expect(parts.reduce((sum, part) => sum + calcAreaHa(part), 0)).toBeCloseTo(calcAreaHa(square), 2);
   });
+
+  it('rejects split counts outside the supported range', () => {
+    expect(splitBoundary(square, 1, 'vertical')).toEqual([]);
+    expect(splitBoundary(square, 17, 'vertical')).toEqual([]);
+  });
+
+  it('creates the requested camp count with equal weights', () => {
+    const camps = splitBoundary(square, 4, 'vertical', [1, 1, 1, 1]);
+    expect(camps).toHaveLength(4);
+    expect(camps.map(calcAreaHa)).toEqual([
+      expect.closeTo(calcAreaHa(square) / 4, 0),
+      expect.closeTo(calcAreaHa(square) / 4, 0),
+      expect.closeTo(calcAreaHa(square) / 4, 0),
+      expect.closeTo(calcAreaHa(square) / 4, 0),
+    ]);
+  });
+
+  it('uses unequal positive split sizes as relative area weights', () => {
+    const camps = splitBoundary(square, 2, 'vertical', [1, 3]);
+    expect(camps).toHaveLength(2);
+    expect(calcAreaHa(camps[1]) / calcAreaHa(camps[0])).toBeCloseTo(3, 2);
+  });
+
+  it('falls back to equal splitting for invalid relative weights', () => {
+    const unweighted = splitBoundary(square, 2, 'vertical');
+    expect(splitBoundary(square, 2, 'vertical', [0, Number.NaN])).toEqual(unweighted);
+  });
+
+  it('clamps split angles to the supported range', () => {
+    expect(splitBoundary(square, 2, 'vertical', undefined, 90))
+      .toEqual(splitBoundary(square, 2, 'vertical', undefined, 45));
+    expect(splitBoundary(square, 2, 'vertical', undefined, -90))
+      .toEqual(splitBoundary(square, 2, 'vertical', undefined, -45));
+  });
 });
 
 describe('mergeSyncRecords', () => {

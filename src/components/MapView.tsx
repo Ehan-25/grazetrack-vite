@@ -9,6 +9,7 @@ import { calcAreaHa } from '@/lib/geo';
 import type { Field, FieldGeometry, FieldType } from '@/lib/types';
 import { getNdviBufferDates } from '@/lib/ndviTimeline';
 import { daysBetween, uid } from '@/lib/utils';
+import type { StripBreakPreview } from '@/lib/stripGeometry';
 
 export interface MapViewHandle {
   commitPendingField(details: { name: string; notes: string; type: FieldType; restTarget: number; maxAUperHa: number | null }): void;
@@ -28,6 +29,8 @@ interface Props {
   onBoundaryDrawn: (geometry: FieldGeometry) => void;
   previewGeometries: FieldGeometry[];
   previewNames: string[];
+  boundaryPreview: FieldGeometry | null;
+  stripPreview: StripBreakPreview | null;
   ndviEnabled: boolean;
   ndviDate: string;
   ndviDates: string[];
@@ -65,7 +68,7 @@ interface NdviFrameLayer {
 }
 
 const MapView = forwardRef<MapViewHandle, Props>(function MapView(
-  { selectedFieldId, onSelectField, onDeselect, tool, onFieldDrawn, onBoundaryDrawn, previewGeometries, previewNames, ndviEnabled, ndviDate, ndviDates, ndviOpacity, onNdviFrameLoaded, onNdviBufferProgress, pressureEnabled, onVertexCount, onStatus },
+  { selectedFieldId, onSelectField, onDeselect, tool, onFieldDrawn, onBoundaryDrawn, previewGeometries, previewNames, boundaryPreview, stripPreview, ndviEnabled, ndviDate, ndviDates, ndviOpacity, onNdviFrameLoaded, onNdviBufferProgress, pressureEnabled, onVertexCount, onStatus },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -344,7 +347,49 @@ const MapView = forwardRef<MapViewHandle, Props>(function MapView(
         );
       });
     });
-  }, [previewGeometries, previewNames]);
+    if (boundaryPreview) {
+      L.geoJSON(boundaryPreview as any, {
+        interactive: false,
+        style: { color: '#172c24', fillColor: '#f0b429', fillOpacity: 0.24, weight: 4, dashArray: '8 4' },
+      }).addTo(group);
+    }
+    if (stripPreview) {
+      stripPreview.segments.forEach((segment) => {
+        const points: L.LatLngExpression[] = segment.map(([longitude, latitude]) => [latitude, longitude]);
+        if (points.length < 2) return;
+        L.polyline(points, {
+          interactive: false,
+          color: '#173F2D',
+          weight: 8,
+          dashArray: '8 4',
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(group);
+        L.polyline(points, {
+          interactive: false,
+          color: '#FFFFFF',
+          weight: 5,
+          dashArray: '8 4',
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(group);
+        const wire = L.polyline(points, {
+          interactive: false,
+          color: '#E5A33B',
+          weight: 3,
+          dashArray: '8 4',
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(group);
+        wire.bindTooltip(`Temporary wire · ${Math.round(stripPreview.lengthMeters)} m`, {
+          permanent: true,
+          direction: 'center',
+          className: 'strip-wire-label',
+          opacity: 1,
+        });
+      });
+    }
+  }, [previewGeometries, previewNames, boundaryPreview, stripPreview]);
 
   useEffect(() => {
     const map = mapRef.current;

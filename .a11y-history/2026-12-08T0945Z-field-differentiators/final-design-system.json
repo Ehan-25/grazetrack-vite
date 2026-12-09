@@ -1,0 +1,19 @@
+{
+  "skill": "design-system-auditor",
+  "scope": [
+    "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md — Visual direction; Accessibility and clutter guardrails"
+  ],
+  "findings": [],
+  "passed": [
+    "Pasture ink on Paper: 10.5:1; Chalk on Deep soil: 17.6:1; both specified label pairs exceed the 4.5:1 text criterion.",
+    "Deep soil text on Leaf: 11.42:1; Chalk on Pasture ink: 11.76:1; both specified primary-action pairs exceed the 4.5:1 text criterion.",
+    "Pasture ink focus on Paper: 10.5:1; Fence ochre focus on Deep soil: 8.07:1; both specified pairs exceed the 3:1 focus-indicator contrast criterion.",
+    "Map-line strokes are specified as 8px Pasture ink casing, 5px Chalk keyline, and 3px Fence ochre center; the label’s light- and dark-mode text/surface pairs are specified with a 4.5:1 minimum.",
+    "The 48×48 CSS-pixel target requirement explicitly covers map zoom, tool/view toggles, area input, line adjustment, water confirmation, and save/cancel/close actions; map gestures must have an equivalent operable control or list alternative.",
+    "Markdown accessibility scan found no issues."
+  ],
+  "notes": [
+    "Design-document review only; rendered UI and target dimensions were not tested.",
+    "During implementation, verify line-casing contrast across actual basemap imagery and focus-indicator contrast against actual adjacent surfaces in each theme; measure target sizes for every map control."
+  ]
+}

@@ -4,6 +4,7 @@ import { getReadinessPct, getStatus, getStatusDescription } from '@/lib/status';
 import { addDays, daysBetween, daysSince, todayStr } from '@/lib/utils';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { isMilkProductionEnabled } from '@/lib/farmFeatures';
+import { averageHeadPerHa } from '@/lib/phase1Rules';
 
 interface Props {
   onSelectField: (id: string) => void;
@@ -45,9 +46,7 @@ export default function Analytics({ onSelectField }: Props) {
       const end = event.endDate > today ? today : event.endDate;
       return end < start ? sum : sum + daysBetween(start, end);
     }, 0);
-    const avgStocking = history.length && field.areaHa > 0
-      ? history.reduce((sum, event) => sum + event.animalCount / field.areaHa, 0) / history.length
-      : null;
+    const avgStocking = averageHeadPerHa(history, field.areaHa);
     return { field, history, last, totalDays, trailingYearDays, avgStocking };
   }).sort((a, b) => b.totalDays - a.totalDays);
 

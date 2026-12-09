@@ -1,4 +1,5 @@
 import { loadEvents, loadFields } from '@/lib/localStore';
+import { getNextPaddockRecommendation } from '@/lib/phase1Rules';
 import { getReadinessPct, getStatus, getStatusDescription } from '@/lib/status';
 import { daysSince, todayStr, fmtDate } from '@/lib/utils';
 import { useGtRefresh } from '@/lib/useGtRefresh';
@@ -13,6 +14,7 @@ export default function RotationPlanner({ onSelectPaddock }: Props) {
   const fields = loadFields();
   const events = loadEvents();
   const today = todayStr();
+  const recommendation = getNextPaddockRecommendation(fields, events, today);
   const scored = fields
     .map((field) => {
       const history = events
@@ -27,9 +29,6 @@ export default function RotationPlanner({ onSelectPaddock }: Props) {
     })
     .sort((a, b) => b.daysPastTarget - a.daysPastTarget || b.pct - a.pct || a.field.name.localeCompare(b.field.name));
 
-  const recommended = scored.find(({ history, status }) => history.length > 0 && status.cls === 'ready');
-  const soonest = scored.find(({ daysToReady }) => daysToReady > 0);
-
   return (
     <div className="sv rotation-view">
       <header className="analytics-header">
@@ -38,23 +37,36 @@ export default function RotationPlanner({ onSelectPaddock }: Props) {
         <p>Use recovery progress to choose the next field and plan upcoming moves.</p>
       </header>
       <section className="rotation-hero">
-        {recommended ? (
+        {recommendation.status === 'consider' ? (
           <>
             <h2>Consider next paddock</h2>
-            <button type="button" className="rotation-recommendation" onClick={() => onSelectPaddock(recommended.field.id)}>
-              <span>{recommended.field.name}</span>
-              <span>{recommended.field.areaHa.toFixed(1)} ha · rest target met{recommended.daysPastTarget ? ` ${recommended.daysPastTarget} days ago` : ' today'}</span>
+            <button type="button" className="rotation-recommendation" onClick={() => onSelectPaddock(recommendation.field.id)}>
+              <span>{recommendation.field.name}</span>
+              <span>{recommendation.field.areaHa.toFixed(1)} ha · rest target met{recommendation.daysPastTarget ? ` ${recommendation.daysPastTarget} days ago` : ' today'}</span>
             </button>
           </>
-        ) : fields.length ? (
+        ) : recommendation.status === 'waiting' ? (
           <>
             <h2>No paddock has met its rest target yet</h2>
-            <p>{soonest ? `${soonest.field.name} is the closest recorded rest target, with ${soonest.daysToReady} ${soonest.daysToReady === 1 ? 'day' : 'days'} remaining.` : 'Allow paddocks to complete their rest period.'}</p>
+            <button type="button" className="rotation-recommendation" onClick={() => onSelectPaddock(recommendation.field.id)}>
+              <span>{recommendation.field.name}</span>
+              <span>Closest recorded rest target · {recommendation.daysUntilTarget} {recommendation.daysUntilTarget === 1 ? 'day' : 'days'} remaining</span>
+            </button>
+          </>
+        ) : recommendation.reason === 'no-fields' ? (
+          <>
+            <h2>No paddocks to plan</h2>
+            <p>Add paddocks and log grazing events to get a rest-target-based rotation recommendation.</p>
+          </>
+        ) : recommendation.reason === 'no-history' ? (
+          <>
+            <h2>No grazing history yet</h2>
+            <p>Log a grazing event to start tracking rest targets.</p>
           </>
         ) : (
           <>
-            <h2>No fields to plan</h2>
-            <p>Add paddocks and log grazing events to get a rest-target-based rotation recommendation.</p>
+            <h2>No paddock to consider yet</h2>
+            <p>All recorded grazing events are active or planned.</p>
           </>
         )}
       </section>

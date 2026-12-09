@@ -1,0 +1,38 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "src/components/Sidebar.tsx",
+    "src/style.css",
+    "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md"
+  ],
+  "findings": [
+    {
+      "rule": "KEYBOARD-FOCUS-001",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:125",
+      "summary": "Auto-opening Selected paddock can close Paddocks while focus remains on the activated field control inside it.",
+      "fix": "When selection auto-opens Selected paddock, move focus to its summary if the closing disclosure contains focus, or avoid closing that disclosure until focus can move to a visible, operable element.",
+      "evidence": "Selected paddock may open automatically and close the previously open section."
+    },
+    {
+      "rule": "KEYBOARD-CONTROLS-001",
+      "wcag": "2.1.1 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "src/style.css:4031",
+      "summary": "On mobile, a collapsed sidebar hides the close button while the collapse button is also hidden.",
+      "fix": "Keep the mobile close button displayed when the sidebar is collapsed on mobile, or clear the desktop collapsed state at mobile widths.",
+      "evidence": ".sidebar.sb-hidden .sb-mobile-close { display: none; } overrides the mobile display rule; .sb-collapse-btn is hidden at mobile widths."
+    }
+  ],
+  "passed": [
+    "Native summary elements provide keyboard-operable disclosure controls; sidebar summaries have visible focus styling.",
+    "The mobile close and desktop collapse buttons are outside the details sections and are not affected by disclosure grouping when visible."
+  ],
+  "notes": [
+    "The exclusive accordion behavior is described in the spec but is not implemented in the scoped JSX.",
+    "No runtime keyboard testing was performed."
+  ]
+}

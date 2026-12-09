@@ -6,6 +6,8 @@ import TabBar, { type Tab } from '@/components/TabBar';
 import StatusBar from '@/components/StatusBar';
 import FieldDetail from '@/components/FieldDetail';
 import FieldList from '@/components/FieldList';
+import BoundaryVertexEditor from '@/components/BoundaryVertexEditor';
+import StripBreakPlanner from '@/components/StripBreakPlanner';
 import Dashboard from './Dashboard';
 import MilkProduction from './MilkProduction';
 import RotationPlanner from './RotationPlanner';
@@ -19,9 +21,12 @@ import AboutModal from '@/components/modals/AboutModal';
 import GroupsManagerModal from '@/components/modals/GroupsManagerModal';
 import { COLORS, loadFarmProfile, loadFields, loadEvents, saveFields, saveEvents } from '@/lib/localStore';
 import { calcAreaHa } from '@/lib/geo';
+import { hasBoundarySelfIntersections } from '@/lib/boundaryEdit';
 import { splitBoundary as createCampGeometries, type SplitDirection } from '@/lib/splitGeometry';
+import { buildStripBreakPreview, type StripBreakPreview } from '@/lib/stripGeometry';
 import { uid } from '@/lib/utils';
 import { isMilkProductionEnabled } from '@/lib/farmFeatures';
+import { getLocalSaveMessage } from '@/lib/saveFeedback';
 import { fetchNdviAvailableDates, firstNdviDateOnOrAfter, getNdviBufferDates } from '@/lib/ndviTimeline';
 import type { FieldGeometry, FieldType } from '@/lib/types';
 import type { Dispatch, SetStateAction } from 'react';
@@ -126,10 +131,17 @@ export default function Home() {
   const [mobileQuickActionsOpen, setMobileQuickActionsOpen] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
   const [splitBoundary, setSplitBoundary] = useState<FieldGeometry | null>(null);
+  const [boundaryEditFieldId, setBoundaryEditFieldId] = useState<string | null>(null);
+  const [boundaryDraft, setBoundaryDraft] = useState<FieldGeometry | null>(null);
   const [splitCount, setSplitCount] = useState(4);
   const [splitDirection, setSplitDirection] = useState<SplitDirection>('balanced');
   const [splitAngle, setSplitAngle] = useState(0);
   const [campSettings, setCampSettings] = useState<CampSettings[]>([]);
+  const [stripPlannerOpen, setStripPlannerOpen] = useState(false);
+  const [stripTargetArea, setStripTargetArea] = useState('');
+  const [stripDirection, setStripDirection] = useState<SplitDirection>('balanced');
+  const [stripAngle, setStripAngle] = useState(0);
+  const [stripWaterAccessChecked, setStripWaterAccessChecked] = useState(false);
   const [ndviEnabled, setNdviEnabled] = useState(false);
   const [ndviStartDate, setNdviStartDate] = useState(initialNdviDate);
   const [ndviDate, setNdviDate] = useState(initialNdviDate);
@@ -159,9 +171,31 @@ export default function Home() {
   );
   const campAreas = useMemo(() => campGeometries.map(calcAreaHa), [campGeometries]);
   const campNames = useMemo(() => campSettings.map((camp) => camp.name), [campSettings]);
-  const campAreaRange = campAreas.length
-    ? `${Math.min(...campAreas).toFixed(1)}–${Math.max(...campAreas).toFixed(1)} ha each`
-    : 'No paddocks fit inside this boundary';
+  const hasValidCampPreview = campGeometries.length === splitCount
+    && campAreas.length === splitCount
+    && campAreas.every((area) => Number.isFinite(area) && area >= 0.01);
+  const campPreviewError = !campGeometries.length
+    ? 'No valid split fits this boundary. Try fewer paddocks or another layout.'
+    : !hasValidCampPreview
+      ? 'Each paddock must be at least 0.01 ha. Change the split count or relative sizes.'
+      : '';
+  const campAreaRange = hasValidCampPreview
+    ? `${Math.min(...campAreas).toFixed(2)}–${Math.max(...campAreas).toFixed(2)} ha each`
+    : 'No valid split preview';
+  const stripField = selectedFieldId
+    ? loadFields().find((field) => field.id === selectedFieldId) ?? null
+    : null;
+  const stripPreview: StripBreakPreview | null = useMemo(() => {
+    if (!stripPlannerOpen || !selectedFieldId || !stripTargetArea.trim()) return null;
+    const field = loadFields().find((item) => item.id === selectedFieldId);
+    if (!field) return null;
+    return buildStripBreakPreview(
+      field.geometry,
+      Number(stripTargetArea),
+      stripDirection,
+      stripAngle,
+    );
+  }, [selectedFieldId, stripAngle, stripDirection, stripPlannerOpen, stripTargetArea]);
 
   useEffect(() => {
     if (!ndviEnabled) return;
@@ -306,6 +340,60 @@ export default function Home() {
     setPoliteMessage(message);
   }
 
+  function startBoundaryEdit(fieldId: string) {
+    const field = loadFields().find((item) => item.id === fieldId);
+    if (!field) {
+      updateMapStatus('Boundary editor unavailable: paddock not found.');
+      return;
+    }
+    if (splitBoundary) cancelAutoSplit();
+    setTool('select');
+    setPaddockMode('map');
+    setSearchParams({ view: 'paddocks' });
+    setSelectedFieldIdState(fieldId);
+    setBoundaryEditFieldId(fieldId);
+    setBoundaryDraft(field.geometry);
+    setMobileQuickActionsOpen(false);
+    updateMapStatus(`Editing ${field.name} boundary. Adjust vertices, then save.`);
+  }
+
+  function closeBoundaryEdit(message: string) {
+    setBoundaryEditFieldId(null);
+    setBoundaryDraft(null);
+    updateMapStatus(message);
+    window.requestAnimationFrame(() => {
+      const heading = Array.from(document.querySelectorAll<HTMLElement>('.selected-paddock-heading'))
+        .find((element) => element.getClientRects().length > 0);
+      heading?.focus();
+    });
+  }
+
+  function saveBoundaryEdit() {
+    if (!boundaryEditFieldId || !boundaryDraft) return;
+    if (hasBoundarySelfIntersections(boundaryDraft)) {
+      updateMapStatus('Boundary was not saved: adjust the vertices so the boundary does not cross itself.');
+      return;
+    }
+    const areaHa = calcAreaHa(boundaryDraft);
+    if (!Number.isFinite(areaHa) || areaHa < 0.01) {
+      updateMapStatus('Boundary was not saved: the paddock must be at least 0.01 ha.');
+      return;
+    }
+    const fields = loadFields();
+    if (!fields.some((field) => field.id === boundaryEditFieldId)) {
+      updateMapStatus('Boundary was not saved: paddock no longer exists.');
+      return;
+    }
+    saveFields(fields.map((field) => field.id === boundaryEditFieldId
+      ? { ...field, geometry: boundaryDraft, areaHa }
+      : field));
+    closeBoundaryEdit(`Updated boundary · ${areaHa.toFixed(2)} ha`);
+  }
+
+  function cancelBoundaryEdit() {
+    closeBoundaryEdit('Boundary edits discarded.');
+  }
+
   function setTool(t: 'select' | 'draw' | 'split') {
     if (t === 'select' && tool !== 'select') {
       // Bail out of an in-progress draw the same way Escape does in
@@ -326,6 +414,22 @@ export default function Home() {
     setSplitAngle(0);
     setToolState('select');
     setStatusText(DEFAULT_HINT);
+  }
+
+  function openStripPlanner() {
+    setStripTargetArea('');
+    setStripDirection('balanced');
+    setStripAngle(0);
+    setStripWaterAccessChecked(false);
+    setStripPlannerOpen(true);
+  }
+
+  function closeStripPlanner() {
+    setStripPlannerOpen(false);
+    setStripTargetArea('');
+    setStripDirection('balanced');
+    setStripAngle(0);
+    setStripWaterAccessChecked(false);
   }
 
   function handleFieldDrawn() {
@@ -364,7 +468,10 @@ export default function Home() {
   }
 
   function handleCreateCamps() {
-    if (!campGeometries.length) return;
+    if (!hasValidCampPreview) {
+      updateMapStatus(campPreviewError);
+      return;
+    }
     const currentFields = loadFields();
     const created = campGeometries.map((geometry, index) => ({
       id: uid(),
@@ -476,7 +583,7 @@ export default function Home() {
         onEditField={(id) => setModal({ type: 'edit', fieldId: id })}
         onHistoryField={(id) => setModal({ type: 'history', fieldId: id })}
         onGrazeField={(id) => openGrazingModal(id)}
-        onEditBoundaryField={(id) => mapRef.current?.editBoundary(id)}
+        onEditBoundaryField={startBoundaryEdit}
         onOpenExport={() => setModal({ type: 'export' })}
         onOpenAbout={() => setModal({ type: 'about' })}
         onOpenGroups={() => setModal({ type: 'groups' })}
@@ -526,6 +633,16 @@ export default function Home() {
               <button type="button" aria-pressed={paddockMode === 'map'} onClick={() => changePaddockMode('map')}>Map</button>
               <button type="button" aria-pressed={paddockMode === 'list'} onClick={() => changePaddockMode('list')}>List</button>
             </div>
+            {paddockMode === 'map' && stripField && (
+              <button
+                type="button"
+                className="strip-break-open"
+                disabled={Boolean(splitBoundary || boundaryEditFieldId)}
+                onClick={openStripPlanner}
+              >
+                Plan strip break
+              </button>
+            )}
           </header>
           <div className="paddock-map-stage" hidden={paddockMode !== 'map'}>
           <div className="mobile-map-actions">
@@ -559,6 +676,8 @@ export default function Home() {
             onBoundaryDrawn={handleBoundaryDrawn}
             previewGeometries={campGeometries}
             previewNames={campNames}
+            boundaryPreview={boundaryDraft}
+            stripPreview={stripPreview}
             ndviEnabled={ndviEnabled}
             ndviDate={ndviDate}
             ndviDates={ndviDates}
@@ -572,6 +691,41 @@ export default function Home() {
             pressureEnabled={pressureEnabled}
           />
           </Suspense>
+          {stripPlannerOpen && stripField && (
+            <StripBreakPlanner
+              paddockName={stripField.name}
+              fieldAreaHa={stripField.areaHa}
+              targetArea={stripTargetArea}
+              direction={stripDirection}
+              angle={stripAngle}
+              preview={stripPreview}
+              waterAccessChecked={stripWaterAccessChecked}
+              onTargetAreaChange={(value) => {
+                setStripTargetArea(value);
+                setStripWaterAccessChecked(false);
+              }}
+              onDirectionChange={(direction) => {
+                setStripDirection(direction);
+                setStripWaterAccessChecked(false);
+              }}
+              onAngleChange={(angle) => {
+                setStripAngle(angle);
+                setStripWaterAccessChecked(false);
+              }}
+              onWaterAccessChange={setStripWaterAccessChecked}
+              onClose={closeStripPlanner}
+            />
+          )}
+          {boundaryEditFieldId && boundaryDraft && (
+            <aside className="boundary-edit-panel">
+              <BoundaryVertexEditor
+                geometry={boundaryDraft}
+                onGeometryChange={setBoundaryDraft}
+                onSave={saveBoundaryEdit}
+                onCancel={cancelBoundaryEdit}
+              />
+            </aside>
+          )}
           {splitBoundary && (
             <aside className="as-split-panel open" aria-label="Auto-split camps">
               <div className="as-sp-hdr">
@@ -589,75 +743,103 @@ export default function Home() {
                   <input className="as-count-slider" type="range" min="2" max="16" value={splitCount} onChange={(event) => changeSplitCount(Number(event.target.value))} aria-label="Number of paddocks" />
                 </section>
                 <section className="as-section">
-                  <div className="as-section-title">Layout style</div>
-                  <div className="as-dir-row">
-                    <button className={`as-dir-btn${splitDirection === 'balanced' ? ' active' : ''}`} onClick={() => setSplitDirection('balanced')} aria-pressed={splitDirection === 'balanced'} title="Divide the longest remaining side first">▦ Balanced</button>
-                    <button className={`as-dir-btn${splitDirection === 'vertical' ? ' active' : ''}`} onClick={() => setSplitDirection('vertical')} aria-pressed={splitDirection === 'vertical'} title="Create long paddocks running north to south">↕ Long N–S</button>
-                    <button className={`as-dir-btn${splitDirection === 'horizontal' ? ' active' : ''}`} onClick={() => setSplitDirection('horizontal')} aria-pressed={splitDirection === 'horizontal'} title="Create long paddocks running east to west">↔ Long E–W</button>
+                  <div className="as-section-title">
+                    Split preview
+                    <span className="as-section-hint">Total {splitBoundary ? calcAreaHa(splitBoundary).toFixed(2) : '0.00'} ha</span>
                   </div>
-                </section>
-                <section className="as-section">
-                  <div className="as-section-title">Boundary angle <span className="as-section-hint">{splitAngle > 0 ? '+' : ''}{splitAngle}° (±45° max)</span></div>
-                  <input
-                    className="as-angle-slider"
-                    type="range"
-                    min="-45"
-                    max="45"
-                    step="1"
-                    value={splitAngle}
-                    onChange={(event) => setSplitAngle(Number(event.target.value))}
-                    aria-label="Paddock boundary angle"
-                  />
-                  <div className="as-angle-ticks" aria-hidden="true"><span>-45°</span><span>0°</span><span>+45°</span></div>
-                </section>
-                <section className="as-section">
-                  <div className="as-section-title">Paddock details <span className="as-section-hint">Total {splitBoundary ? calcAreaHa(splitBoundary).toFixed(1) : '0.0'} ha</span></div>
-                  <div className="as-camp-list">
-                    {campGeometries.map((_geometry, index) => {
-                      const settings = campSettings[index];
-                      return (
-                        <div className="as-camp-card" key={index}>
-                          <div className="as-camp-name-row">
-                            <span className="as-preview-dot" style={{ background: COLORS[(loadFields().length + index) % COLORS.length] }} />
+                  <p className="as-preview-help">Relative sizes set proportions, not target hectares. Actual areas are calculated from the preview.</p>
+                  {campGeometries.length > 0 && (
+                    <div className="as-preview-areas">
+                      {campGeometries.map((_geometry, index) => (
+                        <div className="as-preview-camp-row" key={index}>
+                          <strong>Paddock {index + 1}</strong>
+                          <label className="as-preview-weight">
+                            <span>Relative size</span>
                             <input
-                              className="as-name-input"
-                              type="text"
-                              maxLength={40}
-                              value={settings?.name ?? ''}
-                              onChange={(event) => setCampSettings((current) => current.map((camp, campIndex) => campIndex === index ? { ...camp, name: event.target.value } : camp))}
-                              aria-label={`Paddock ${index + 1} name`}
+                              type="number"
+                              min="0.01"
+                              step="0.1"
+                              value={campSettings[index]?.areaHa ?? 0}
+                              onChange={(event) => updateCampArea(index, Number(event.target.value))}
                             />
-                          </div>
-                          <div className="as-camp-fields">
-                            <label className="as-camp-field">
-                              <span>Size (ha)</span>
-                              <input type="number" min="0.01" step="0.1" value={settings?.areaHa ?? 0} onChange={(event) => updateCampArea(index, Number(event.target.value))} />
-                            </label>
-                            <label className="as-camp-field">
-                              <span>Rest (days)</span>
-                              <input type="number" min="1" max="365" step="1" value={settings?.restTarget ?? 42} onChange={(event) => setCampSettings((current) => current.map((camp, campIndex) => campIndex === index ? { ...camp, restTarget: Math.min(365, Math.max(1, Number(event.target.value) || 1)) } : camp))} />
-                            </label>
-                          </div>
-                          <small className="as-camp-actual">Preview area: {campAreas[index]?.toFixed(1) ?? '0.0'} ha</small>
+                          </label>
+                          <output className="as-preview-actual">
+                            Actual area: {campAreas[index]?.toFixed(2) ?? '—'} ha
+                          </output>
                         </div>
-                      );
-                    })}
-                  </div>
+                      ))}
+                    </div>
+                  )}
+                  {campPreviewError && <p className="as-preview-invalid" role="status">{campPreviewError}</p>}
                 </section>
+                <details className="as-advanced-options">
+                  <summary>Layout and paddock options</summary>
+                  <div className="as-advanced-content">
+                    <section className="as-section">
+                      <div className="as-section-title">Layout style</div>
+                      <div className="as-dir-row">
+                        <button className={`as-dir-btn${splitDirection === 'balanced' ? ' active' : ''}`} onClick={() => setSplitDirection('balanced')} aria-pressed={splitDirection === 'balanced'} title="Divide the longest remaining side first">▦ Balanced</button>
+                        <button className={`as-dir-btn${splitDirection === 'vertical' ? ' active' : ''}`} onClick={() => setSplitDirection('vertical')} aria-pressed={splitDirection === 'vertical'} title="Create long paddocks running north to south">↕ Long N–S</button>
+                        <button className={`as-dir-btn${splitDirection === 'horizontal' ? ' active' : ''}`} onClick={() => setSplitDirection('horizontal')} aria-pressed={splitDirection === 'horizontal'} title="Create long paddocks running east to west">↔ Long E–W</button>
+                      </div>
+                    </section>
+                    <section className="as-section">
+                      <div className="as-section-title">Boundary angle <span className="as-section-hint">{splitAngle > 0 ? '+' : ''}{splitAngle}° (±45° max)</span></div>
+                      <input
+                        className="as-angle-slider"
+                        type="range"
+                        min="-45"
+                        max="45"
+                        step="1"
+                        value={splitAngle}
+                        onChange={(event) => setSplitAngle(Number(event.target.value))}
+                        aria-label="Paddock boundary angle"
+                      />
+                      <div className="as-angle-ticks" aria-hidden="true"><span>-45°</span><span>0°</span><span>+45°</span></div>
+                    </section>
+                    <section className="as-section">
+                      <div className="as-section-title">Names and rest targets</div>
+                      <div className="as-camp-list">
+                        {campGeometries.map((_geometry, index) => {
+                          const settings = campSettings[index];
+                          return (
+                            <div className="as-camp-card" key={index}>
+                              <div className="as-camp-name-row">
+                                <span className="as-preview-dot" style={{ background: COLORS[(loadFields().length + index) % COLORS.length] }} />
+                                <input
+                                  className="as-name-input"
+                                  type="text"
+                                  maxLength={40}
+                                  value={settings?.name ?? ''}
+                                  onChange={(event) => setCampSettings((current) => current.map((camp, campIndex) => campIndex === index ? { ...camp, name: event.target.value } : camp))}
+                                  aria-label={`Paddock ${index + 1} name`}
+                                />
+                              </div>
+                              <label className="as-camp-field">
+                                <span>Rest target (days)</span>
+                                <input type="number" min="1" max="365" step="1" value={settings?.restTarget ?? 42} onChange={(event) => setCampSettings((current) => current.map((camp, campIndex) => campIndex === index ? { ...camp, restTarget: Math.min(365, Math.max(1, Number(event.target.value) || 1)) } : camp))} />
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  </div>
+                </details>
                 <div className="as-preview-summary" aria-live="polite">
-                  <strong>{campGeometries.length} paddocks previewed</strong>
+                  <strong>{hasValidCampPreview ? `${splitCount} paddocks previewed` : 'No valid split preview'}</strong>
                   <span>{campAreaRange}</span>
-                  <small>Choose a layout, compare the areas, then create your paddocks.</small>
+                  <small>Review the actual hectares before creating paddocks.</small>
                 </div>
               </div>
               <div className="as-sp-footer">
                 <button className="btn-ghost" onClick={cancelAutoSplit}>Cancel</button>
-                <button className="btn-primary" disabled={campGeometries.length !== splitCount} onClick={handleCreateCamps}>✓ Create paddocks</button>
+                <button className="btn-primary" disabled={!hasValidCampPreview} onClick={handleCreateCamps}>✓ Create paddocks</button>
               </div>
             </aside>
           )}
           <StatusBar statusText={statusText} />
-          {selectedFieldId && (
+          {selectedFieldId && !boundaryEditFieldId && (
             <section className="field-bottom-sheet" aria-label={`Selected paddock ${loadFields().find((field) => field.id === selectedFieldId)?.name ?? ''}`}>
               <div className="field-bottom-sheet-header">
                 <button type="button" className="field-sheet-close" onClick={deselect} aria-label="Close field details">×</button>
@@ -667,7 +849,7 @@ export default function Home() {
                 onEdit={(id) => setModal({ type: 'edit', fieldId: id })}
                 onHistory={(id) => setModal({ type: 'history', fieldId: id })}
                 onGraze={(id) => openGrazingModal(id)}
-                onEditBoundary={(id) => mapRef.current?.editBoundary(id)}
+                onEditBoundary={startBoundaryEdit}
                 onDelete={handleDeleteSelected}
               />
             </section>
@@ -685,7 +867,7 @@ export default function Home() {
                     onEdit={(id) => setModal({ type: 'edit', fieldId: id })}
                     onHistory={(id) => setModal({ type: 'history', fieldId: id })}
                     onGraze={(id) => openGrazingModal(id)}
-                    onEditBoundary={(id) => mapRef.current?.editBoundary(id)}
+                    onEditBoundary={startBoundaryEdit}
                     onDelete={handleDeleteSelected}
                   />
                 </section>
@@ -748,7 +930,7 @@ export default function Home() {
             setModal(null);
             showPaddock(fieldId);
             const name = loadFields().find((field) => field.id === fieldId)?.name ?? 'Paddock';
-            setPoliteMessage(`Grazing event saved for ${name}.`);
+            setPoliteMessage(getLocalSaveMessage('Grazing event', name));
           }}
           onClose={() => setModal(null)}
         />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCurrentAccount, hasApiSession, logoutAccount } from '@/lib/api';
 import Icon, { type IconName } from './Icon';
+import SyncStatusBadge from './SyncStatusBadge';
 
 export type Tab = 'today' | 'paddocks' | 'plan' | 'milk' | 'patterns';
 
@@ -127,6 +128,7 @@ export default function TabBar({
           <span className="tab-icon" aria-hidden="true">•••</span><span>More</span>
         </button>
       </nav>
+      <SyncStatusBadge />
       {moreOpen && <button className="mobile-more-backdrop" type="button" tabIndex={-1} aria-hidden="true" onClick={() => closeMore(true)} />}
       <section id="mobile-more-menu" className="mobile-more-menu" aria-label="More pages and farm tools" hidden={!moreOpen}>
         <div className="mobile-more-heading">

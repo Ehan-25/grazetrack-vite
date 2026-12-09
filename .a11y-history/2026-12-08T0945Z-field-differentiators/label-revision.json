@@ -1,0 +1,21 @@
+{
+  "skill": "design-system-auditor",
+  "scope": [
+    "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md: Visual direction"
+  ],
+  "findings": [
+    {
+      "rule": "LABEL-CONTRAST-001",
+      "wcag": "1.4.3 AA",
+      "severity": "moderate",
+      "location": "docs/superpowers/specs/2026-12-08-grazetrack-field-dairy-differentiators-design.md:145",
+      "summary": "The opaque map label has no specified text/background color pair or minimum text contrast.",
+      "fix": "Specify the label foreground and opaque background for light and dark themes, and require at least 4.5:1 text contrast; keep the label background opaque over mixed basemap areas.",
+      "evidence": "The spec calls for an “opaque, theme-appropriate label” but does not define its color pair or contrast threshold."
+    }
+  ],
+  "passed": [],
+  "notes": [
+    "Actual basemap appearance and rendered line contrast must be verified after implementation."
+  ]
+}

@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { getNextPaddockRecommendation, headPerHa } from '@/lib/phase1Rules';
+import {
+  getNextPaddockRecommendation,
+  getTopPaddockRecommendations,
+  headPerHa,
+} from '@/lib/phase1Rules';
 import { loadAppPreferences, loadFields, loadEvents } from '@/lib/localStore';
 import { useGtRefresh } from '@/lib/useGtRefresh';
 import { fmtDate, daysBetween, todayStr } from '@/lib/utils';
@@ -32,6 +36,7 @@ export default function Dashboard({
   const preferences = loadAppPreferences();
   const today = todayStr();
   const recommendation = getNextPaddockRecommendation(fields, events, today);
+  const topRecommendations = getTopPaddockRecommendations(fields, events, today);
   const recommendationCopy = recommendation.status === 'consider'
     ? `Consider next: ${recommendation.field.name}. Rest target met${recommendation.daysPastTarget ? ` ${recommendation.daysPastTarget} days ago` : ' today'}.`
     : recommendation.status === 'waiting'
@@ -92,41 +97,63 @@ export default function Dashboard({
       <div className={`dashboard-overview${preferences.showWeather ? '' : ' dashboard-overview-no-weather'}`}>
         <section className="card dashboard-recommendation" aria-labelledby="today-recommendation-heading">
           <div className="dashboard-card-kicker">REST-TARGET GUIDANCE</div>
-          <h2 id="today-recommendation-heading">Consider next</h2>
-          {recommendation.status === 'consider' ? (
+          <h2 id="today-recommendation-heading">Next move</h2>
+          {topRecommendations.length ? (
             <>
-              <button
-                type="button"
-                className="dashboard-recommendation-paddock"
-                onClick={() => onSelectPaddock(recommendation.field.id)}
-              >
-                {recommendation.field.name}
-              </button>
-              <p>
-                Last grazed {fmtDate(recommendation.lastGrazedDate)} · {recommendation.field.restTarget}-day rest target met
-                {recommendation.daysPastTarget ? ` ${recommendation.daysPastTarget} days ago` : ' today'}.
-              </p>
+              {topRecommendations.slice(0, 1).map((candidate) => (
+                <div className="dashboard-recommendation-primary" key={candidate.field.id}>
+                  <div>
+                    <strong className="dashboard-recommendation-name">{candidate.field.name}</strong>
+                    <p>
+                      {candidate.status === 'consider'
+                        ? `Rest target met · last grazed ${fmtDate(candidate.lastGrazedDate)}${candidate.daysPastTarget ? ` · ${candidate.daysPastTarget} days ago` : ' today'}`
+                        : `Closest recorded rest target · ${candidate.daysUntilTarget} ${candidate.daysUntilTarget === 1 ? 'day' : 'days'} remaining`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="dashboard-recommendation-log"
+                    aria-label={`Log move on ${candidate.field.name}`}
+                    onClick={() => onLogGrazing(candidate.field.id)}
+                  >
+                    Log move
+                  </button>
+                </div>
+              ))}
+              {topRecommendations.length > 1 && (
+                <details className="dashboard-recommendation-alternatives">
+                  <summary>{topRecommendations.length - 1} other paddocks</summary>
+                  <ul>
+                    {topRecommendations.slice(1).map((candidate) => (
+                      <li key={candidate.field.id}>
+                        <div>
+                          <strong>{candidate.field.name}</strong>
+                          <span>
+                            {candidate.status === 'consider'
+                              ? `Rest target met · ${candidate.daysPastTarget ? `${candidate.daysPastTarget} days ago` : 'today'}`
+                              : `${candidate.daysUntilTarget} ${candidate.daysUntilTarget === 1 ? 'day' : 'days'} until target`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="dashboard-recommendation-log"
+                          aria-label={`Log move on ${candidate.field.name}`}
+                          onClick={() => onLogGrazing(candidate.field.id)}
+                        >
+                          Log move
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </>
-          ) : recommendation.status === 'waiting' ? (
-            <>
-              <button
-                type="button"
-                className="dashboard-recommendation-paddock"
-                onClick={() => onSelectPaddock(recommendation.field.id)}
-              >
-                {recommendation.field.name}
-              </button>
-              <p>
-                Closest recorded rest target · last grazed {fmtDate(recommendation.lastGrazedDate)} ·{' '}
-                {recommendation.daysUntilTarget} {recommendation.daysUntilTarget === 1 ? 'day' : 'days'} remaining.
-              </p>
-            </>
-          ) : recommendation.reason === 'no-fields' ? (
+          ) : recommendation.status === 'empty' && recommendation.reason === 'no-fields' ? (
             <div className="dashboard-recommendation-empty">
               <p>Add a paddock to start tracking grazing and rest targets.</p>
               <button type="button" className="dashboard-empty-action" onClick={onAddPaddock}>Add paddock</button>
             </div>
-          ) : recommendation.reason === 'no-history' ? (
+          ) : recommendation.status === 'empty' && recommendation.reason === 'no-history' ? (
             <p>No grazing history yet. Log a grazing event to start tracking rest targets.</p>
           ) : (
             <p>No completed grazing event is available to calculate a rest target yet.</p>
@@ -163,7 +190,7 @@ export default function Dashboard({
                     {paddock.name}
                   </button>
                   <span>{fmtDate(event.startDate)}–{fmtDate(event.endDate)}</span>
-                  <span>{event.animalCount} {event.animalType}{density !== null ? ` · ${density.toFixed(1)} head/ha` : ''}</span>
+                  <span>{event.herd || 'Group not recorded'} · {event.animalCount} {event.animalType}{density !== null ? ` · ${density.toFixed(1)} head/ha` : ''}</span>
                   <span>{daysBetween(event.startDate, event.endDate)} days</span>
                 </li>
               );
