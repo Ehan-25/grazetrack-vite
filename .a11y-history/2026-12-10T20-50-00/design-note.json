@@ -1,0 +1,42 @@
+{
+  "skill": "markdown-scanner",
+  "scope": [
+    "/home/ehan/Downloads/grazetrack-vite(1) (2)/grazetrack-vite/docs/superpowers/specs/2026-12-10-release-security-remediation-design.md"
+  ],
+  "findings": [
+    {
+      "rule": "PLAIN-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:5",
+      "summary": "The specialized term OAuth is used without explanation on first use.",
+      "fix": "Expand OAuth as Open Authorization (OAuth) at first use or add a brief definition.",
+      "evidence": "unsafe Microsoft OAuth account matching"
+    },
+    {
+      "rule": "PLAIN-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:9",
+      "summary": "The specialized term lockfile is used without explanation on first use.",
+      "fix": "Briefly define lockfile on first use, such as a file that records exact dependency versions.",
+      "evidence": "consistent lockfile"
+    }
+  ],
+  "passed": [
+    "Domain 1: Descriptive Links",
+    "Domain 2: Image Alt Text",
+    "Domain 3: Heading Hierarchy",
+    "Domain 4: Table Accessibility",
+    "Domain 5: Emoji",
+    "Domain 6: Mermaid and ASCII Diagrams",
+    "Domain 7: Em-Dash and En-Dash Normalization",
+    "Domain 8: Anchor Link Validation",
+    "Domain 9: Plain Language and List Structure"
+  ],
+  "notes": [
+    "Markdownlint reported five MD013 line-length violations on lines 5, 9, 13, 14, and 18; MD013 is not mapped to an accessibility domain in the scanner instructions."
+  ]
+}

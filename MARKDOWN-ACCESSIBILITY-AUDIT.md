@@ -1,6 +1,6 @@
 # Markdown Accessibility Audit
 
-An audit of markdown documentation, run on 2026-12-07. Read the executive summary for the verdict, the priorities section for what to do first, and the findings tables for detail.
+An audit of markdown documentation, run on 2026-12-10. Read the executive summary for the verdict, the priorities section for what to do first, and the findings tables for detail.
 
 ## Metadata
 
@@ -8,16 +8,16 @@ What was audited, with what, and under which settings.
 
 | Field | Value |
 |---|---|
-| Date | 2026-12-07 |
+| Date | 2026-12-10 |
 | Scope | 1 item |
 | Skills run | markdown-scanner |
 | Tooling | node v26.14.0, a11y-mcp-server 7.1.0 |
 | Scan configuration | defaults, no config file found |
-| Checks counted | 10 |
+| Checks counted | 11 |
 
 Audited:
 
-- `docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md`
+- `/home/ehan/Downloads/grazetrack-vite(1) (2)/grazetrack-vite/docs/superpowers/specs/2026-12-10-release-security-remediation-design.md`
 
 ## Executive summary
 
@@ -27,9 +27,9 @@ The headline numbers for this run.
 
 | Measure | Value |
 |---|---|
-| Score | 100 out of 100 |
+| Score | 97 out of 100 |
 | Grade | A |
-| Findings | 0 |
+| Findings | 2 |
 | Blocking (critical plus serious) | 0 |
 | Verdict | Pass |
 
@@ -42,15 +42,24 @@ Counts by severity, highest impact first.
 | critical | 0 | Blocks a person from completing the task |
 | serious | 0 | Major barrier with a difficult workaround |
 | moderate | 0 | Real friction, workaround exists |
-| minor | 0 | Noticeable but rarely blocking |
+| minor | 2 | Noticeable but rarely blocking |
 
 ## Findings
 
-No findings. Every check listed under "What passed" ran and came back clean.
+2 findings, ordered by severity then by rule.
+
+### Minor (2)
+
+Each row names the rule, the criterion it fails, where it is, and what to change.
+
+| Rule | WCAG | Location | Problem | Fix |
+|---|---|---|---|---|
+| `PLAIN-001` | n/a | docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:5 | The specialized term OAuth is used without explanation on first use. | Expand OAuth as Open Authorization (OAuth) at first use or add a brief definition. |
+| `PLAIN-001` | n/a | docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:9 | The specialized term lockfile is used without explanation on first use. | Briefly define lockfile on first use, such as a file that records exact dependency versions. |
 
 ## Remediation priorities
 
-Nothing to remediate.
+The remaining 2 moderate and minor findings can follow in normal work.
 
 ## Delta tracking
 
@@ -59,26 +68,31 @@ Movement since the previous report.
 | Change | Count |
 |---|---:|
 | Fixed | 0 |
-| New | 0 |
+| New | 2 |
 | Persistent | 0 |
 | Regressed | 0 |
 
-Score moved from 100 to 100.
+Score moved from 100 to 97.
 
 ## What passed
 
-10 checks ran and found nothing.
+9 checks ran and found nothing.
 
 - Domain 1: Descriptive Links
 - Domain 2: Image Alt Text
 - Domain 3: Heading Hierarchy
 - Domain 4: Table Accessibility
-- Domain 5: Emoji (remove mode)
+- Domain 5: Emoji
 - Domain 6: Mermaid and ASCII Diagrams
 - Domain 7: Em-Dash and En-Dash Normalization
 - Domain 8: Anchor Link Validation
 - Domain 9: Plain Language and List Structure
-- markdownlint: 0 issues
+
+## Needs a human
+
+Items a skill could not decide, or could not check automatically.
+
+- **markdown-scanner**: Markdownlint reported five MD013 line-length violations on lines 5, 9, 13, 14, and 18; MD013 is not mapped to an accessibility domain in the scanner instructions.
 
 ## Next steps
 
@@ -98,34 +112,65 @@ The merged findings, embedded so the next run can compute a delta without parsin
     "markdown-scanner"
   ],
   "scope": [
-    "docs/superpowers/plans/2026-12-07-grazetrack-phase-1.md"
+    "/home/ehan/Downloads/grazetrack-vite(1) (2)/grazetrack-vite/docs/superpowers/specs/2026-12-10-release-security-remediation-design.md"
   ],
-  "findings": [],
+  "findings": [
+    {
+      "rule": "PLAIN-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:5",
+      "summary": "The specialized term OAuth is used without explanation on first use.",
+      "fix": "Expand OAuth as Open Authorization (OAuth) at first use or add a brief definition.",
+      "evidence": "unsafe Microsoft OAuth account matching",
+      "foundBy": [
+        "markdown-scanner"
+      ]
+    },
+    {
+      "rule": "PLAIN-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "docs/superpowers/specs/2026-12-10-release-security-remediation-design.md:9",
+      "summary": "The specialized term lockfile is used without explanation on first use.",
+      "fix": "Briefly define lockfile on first use, such as a file that records exact dependency versions.",
+      "evidence": "consistent lockfile",
+      "foundBy": [
+        "markdown-scanner"
+      ]
+    }
+  ],
   "passed": [
     "Domain 1: Descriptive Links",
     "Domain 2: Image Alt Text",
     "Domain 3: Heading Hierarchy",
     "Domain 4: Table Accessibility",
-    "Domain 5: Emoji (remove mode)",
+    "Domain 5: Emoji",
     "Domain 6: Mermaid and ASCII Diagrams",
     "Domain 7: Em-Dash and En-Dash Normalization",
     "Domain 8: Anchor Link Validation",
-    "Domain 9: Plain Language and List Structure",
-    "markdownlint: 0 issues"
+    "Domain 9: Plain Language and List Structure"
   ],
-  "notes": [],
+  "notes": [
+    {
+      "skill": "markdown-scanner",
+      "note": "Markdownlint reported five MD013 line-length violations on lines 5, 9, 13, 14, and 18; MD013 is not mapped to an accessibility domain in the scanner instructions."
+    }
+  ],
   "counts": {
     "critical": 0,
     "serious": 0,
     "moderate": 0,
-    "minor": 0
+    "minor": 2
   },
   "components": [],
-  "score": 100,
+  "score": 97,
   "grade": "A",
-  "penalty": 0,
-  "checks": 10,
-  "generated": "2026-12-07",
+  "penalty": 1.4,
+  "checks": 11,
+  "generated": "2026-12-10",
   "template": "markdown"
 }
 ```
